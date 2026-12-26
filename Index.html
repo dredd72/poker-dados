@@ -1,0 +1,378 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#104b36">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#104b36">
+<title>Póker de Dados</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;background:#092d21;color:#f8edcf;
+  font-family:Arial,sans-serif;padding:14px;
+}
+.app{max-width:520px;margin:auto}
+header{
+  text-align:center;padding:20px 10px;
+  border:2px solid #c6a45a;border-radius:18px;
+  background:linear-gradient(145deg,#176044,#0c3929);
+  margin-bottom:16px;
+}
+h1{color:#f4d58b;margin:0;font-size:27px}
+header p{margin:8px 0 0;color:#e5d6aa}
+.panel{
+  background:#15543d;border:1px solid #b99850;
+  border-radius:15px;padding:14px;margin-bottom:14px;
+}
+label{display:block;margin-bottom:7px;color:#f4d58b}
+input,select{
+  width:100%;padding:13px;border-radius:9px;
+  border:1px solid #c5a45e;font-size:17px;
+  background:#fff;color:#183d2d;
+}
+button{
+  border:0;border-radius:10px;padding:13px;
+  font-size:16px;font-weight:bold;cursor:pointer;
+}
+.gold{background:#d8b665;color:#173b2c}
+.dark{background:#28684e;color:white;border:1px solid #d2b05e}
+.danger{background:#8c302c;color:white}
+.players{
+  display:flex;gap:7px;overflow-x:auto;margin-bottom:14px;
+}
+.player-tab{
+  flex:1;min-width:65px;background:#205b43;
+  color:#fff;border:1px solid #bd9d59;
+}
+.player-tab.active{background:#d8b665;color:#173b2c}
+.score{
+  text-align:center;padding:12px;
+  background:#0b3929;border-radius:12px;margin-bottom:14px;
+}
+.score strong{font-size:38px;color:#f5d58b}
+.category{
+  display:grid;grid-template-columns:48px 1fr;
+  gap:12px;align-items:center;
+  padding:12px 0;border-bottom:1px solid #56816b;
+}
+.symbol{
+  font-size:27px;font-weight:bold;text-align:center;
+  color:#f4d58b;
+}
+.category-info{min-width:0}
+.category-info small{color:#d8d1b5}
+.controls{
+  display:flex;align-items:center;gap:9px;margin-top:8px;
+}
+.controls button{width:43px;padding:10px 0}
+.controls input{
+  width:65px;text-align:center;padding:9px;
+}
+.status{font-size:12px;margin-top:5px;color:#f4d58b}
+.total{
+  display:flex;justify-content:space-between;
+  align-items:center;font-size:18px;padding:13px 0;
+}
+.total strong{font-size:27px;color:#f5d58b}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.actions button{width:100%}
+.ranking-row{
+  display:flex;justify-content:space-between;
+  padding:10px;border-bottom:1px solid #56816b;
+}
+.hidden{display:none}
+footer{text-align:center;color:#b8c5b9;font-size:12px;padding:15px}
+</style>
+</head>
+<body>
+<div class="app">
+
+<header>
+  <h1>♠ PÓKER DE DADOS ♠</h1>
+  <p>CASINO EDITION · MARCADOR</p>
+</header>
+
+<section class="panel" id="setup">
+  <label>Número de jugadores</label>
+  <select id="playerCount">
+    <option value="2">2 jugadores</option>
+    <option value="3">3 jugadores</option>
+    <option value="4" selected>4 jugadores</option>
+    <option value="5">5 jugadores</option>
+    <option value="6">6 jugadores</option>
+  </select>
+  <div id="nameFields" style="margin-top:12px"></div>
+  <button class="gold" style="width:100%;margin-top:12px"
+          onclick="startGame()">COMENZAR PARTIDA</button>
+</section>
+
+<section id="game" class="hidden">
+  <div class="players" id="playerTabs"></div>
+
+  <div class="panel">
+    <div class="score">
+      <div id="currentName">JUGADOR 1</div>
+      <strong id="currentScore">0</strong>
+      <div> PUNTOS TOTALES</div>
+    </div>
+
+    <div id="categories"></div>
+
+    <div class="total">
+      <span>TOTAL</span>
+      <strong id="totalScore">0</strong>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h3 style="color:#f4d58b;margin-top:0">CLASIFICACIÓN</h3>
+    <div id="ranking"></div>
+  </div>
+
+  <div class="actions">
+    <button class="dark" onclick="editPlayers()">JUGADORES</button>
+    <button class="danger" onclick="newGame()">NUEVA PARTIDA</button>
+  </div>
+</section>
+
+<footer>POKER DE DADOS · CASINO EDITION</footer>
+</div>
+
+<script>
+const categories = [
+  {name:"A",points:6},
+  {name:"K",points:5},
+  {name:"Q",points:4},
+  {name:"J",points:3},
+  {name:"9",points:2},
+  {name:"8",points:1}
+];
+
+let players=[];
+let active=0;
+
+function save(){
+  localStorage.setItem("pokerDadosCasino",
+    JSON.stringify({players,active}));
+}
+
+function load(){
+  try{
+    const data=JSON.parse(
+      localStorage.getItem("pokerDadosCasino"));
+    if(data && Array.isArray(data.players)){
+      players=data.players;
+      active=data.active||0;
+      document.getElementById("setup").classList.add("hidden");
+      document.getElementById("game").classList.remove("hidden");
+      render();
+      return true;
+    }
+  }catch(e){}
+  return false;
+}
+
+function makeNameFields(){
+  const count=Number(document.getElementById("playerCount").value);
+  const area=document.getElementById("nameFields");
+  area.innerHTML="";
+  for(let i=0;i<count;i++){
+    const old=players[i]?.name||"";
+    area.innerHTML+=`
+      <div style="margin-top:9px">
+        <label>Jugador ${i+1}</label>
+        <input id="name${i}" maxlength="20"
+          placeholder="Nombre del jugador ${i+1}"
+          value="${escapeHTML(old)}">
+      </div>`;
+  }
+}
+function escapeHTML(s){
+  return String(s).replace(/[&<>"']/g,c=>({
+    "&":"&amp;","<":"&lt;",">":"&gt;",
+    '"':"&quot;","'":"&#39;"
+  })[c]);
+}
+
+document.getElementById("playerCount")
+ .addEventListener("change",makeNameFields);
+
+function startGame(){
+  const count=Number(document.getElementById("playerCount").value);
+  players=[];
+  for(let i=0;i<count;i++){
+    const name=document.getElementById("name"+i).value.trim();
+    players.push({
+      name:name||"Jugador "+(i+1),
+      scores:[null,null,null,null,null,null]
+    });
+  }
+  active=0;
+  document.getElementById("setup").classList.add("hidden");
+  document.getElementById("game").classList.remove("hidden");
+  save();
+  render();
+}
+
+function total(player){
+  return player.scores.reduce((sum,n,i)=>
+    sum+(n===null?0:n*categories[i].points),0);
+}
+
+function render(){
+  active=Math.min(active,players.length-1);
+  renderTabs();
+  renderCategories();
+  renderRanking();
+
+  const p=players[active];
+  document.getElementById("currentName").textContent=p.name;
+  document.getElementById("currentScore").textContent=total(p);
+  document.getElementById("totalScore").textContent=total(p);
+}
+
+function renderTabs(){
+  document.getElementById("playerTabs").innerHTML=
+    players.map((p,i)=>`
+      <button class="player-tab ${i===active?"active":""}"
+        onclick="selectPlayer(${i})">
+        ${escapeHTML(p.name)}
+      </button>`).join("");
+}
+
+function selectPlayer(i){
+  active=i;
+  save();
+  render();
+}
+
+function renderCategories(){
+  const p=players[active];
+  document.getElementById("categories").innerHTML=
+    categories.map((c,i)=>{
+      const value=p.scores[i];
+      const used=value!==null;
+      return `
+      <div class="category">
+        <div class="symbol">${c.name}</div>
+        <div class="category-info">
+          <div><b>${c.name}</b>
+            <small> · ${c.points} puntos por dado</small>
+          </div>
+          <div class="controls">
+            <button class="dark" onclick="changeDice(${i},-1)"
+              ${!used?"":"disabled"}>−</button>
+            <input id="dice${i}" type="number" min="0" max="5"
+              value="${used?value:0}" ${used?"disabled":""}>
+            <button class="dark" onclick="changeDice(${i},1)"
+              ${!used?"":"disabled"}>+</button>
+            <button class="gold" onclick="record(${i})"
+              ${used?"disabled":""}>
+              ${used?"OK":"GUARDAR"}
+            </button>
+          </div>
+          <div class="status">
+            ${used?`Completada · ${value*c.points} puntos`:
+            "Pendiente"}
+            ${used?` <button class="dark" style="padding:5px 9px;font-size:12px"
+            onclick="correct(${i})">CORREGIR</button>`:""}
+          </div>
+        </div>
+      </div>`;
+    }).join("");
+}
+
+function changeDice(i,delta){
+  const field=document.getElementById("dice"+i);
+  field.value=Math.max(0,Math.min(5,
+    (Number(field.value)||0)+delta));
+}
+
+function record(i){
+  const field=document.getElementById("dice"+i);
+  const value=Number(field.value);
+  if(!Number.isInteger(value)||value<0||value>5){
+    alert("Introduce una cantidad entre 0 y 5.");
+    return;
+  }
+  if(players[active].scores[i]!==null)return;
+  players[active].scores[i]=value;
+  save();
+  render();
+}
+
+function correct(i){
+  if(!confirm("¿Quieres corregir esta categoría?"))return;
+  players[active].scores[i]=null;
+  save();
+  render();
+}
+
+function renderRanking(){
+  const sorted=players.map((p,i)=>({
+    name:p.name,score:total(p),index:i
+  })).sort((a,b)=>b.score-a.score);
+  document.getElementById("ranking").innerHTML=
+    sorted.map((p,i)=>`
+      <div class="ranking-row">
+        <span>${i+1}. ${escapeHTML(p.name)}</span>
+        <b>${p.score} puntos</b>
+      </div>`).join("");
+}
+
+function editPlayers(){
+  if(!confirm("¿Quieres modificar los nombres de los jugadores?"))return;
+  document.getElementById("playerCount").value=players.length;
+  makeNameFields();
+  players.forEach((p,i)=>{
+    document.getElementById("name"+i).value=p.name;
+  });
+  document.getElementById("game").classList.add("hidden");
+  document.getElementById("setup").classList.remove("hidden");
+  const button=document.querySelector("#setup .gold");
+  button.textContent="GUARDAR NOMBRES";
+  button.onclick=updateNames;
+}
+
+function updateNames(){
+  players.forEach((p,i)=>{
+    const name=document.getElementById("name"+i).value.trim();
+    p.name=name||"Jugador "+(i+1);
+  });
+  document.getElementById("setup").classList.add("hidden");
+  document.getElementById("game").classList.remove("hidden");
+  const button=document.querySelector("#setup .gold");
+  button.textContent="COMENZAR PARTIDA";
+  button.onclick=startGame;
+  save();
+  render();
+}
+
+function newGame(){
+  if(!confirm("¿Empezar una nueva partida? Se borrarán todas las puntuaciones."))return;
+  players.forEach(p=>p.scores=[null,null,null,null,null,null]);
+  active=0;
+  save();
+  render();
+}
+
+makeNameFields();
+load();
+</script>
+  <script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js")
+      .then(() => console.log("Service Worker registrado"))
+      .catch(error => console.error("Error:", error));
+  });
+}
+</script>
+</body>
+</html>
