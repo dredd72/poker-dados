@@ -1,5 +1,5 @@
 
-const CACHE = "poker-dados-v1";
+const CACHE = "poker-dados-v2";
 
 const FILES = [
   "./",
@@ -21,16 +21,25 @@ self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys().then(keys =>
       Promise.all(
-        keys.filter(key => key !== CACHE)
+        keys
+          .filter(key => key !== CACHE)
           .map(key => caches.delete(key))
       )
-    )
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
+
+  if (event.request.mode === "navigate") {
+    event.respondWith(
+      fetch(event.request).catch(() =>
+        caches.match("./index.html")
+      )
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(event.request).then(cached =>
@@ -38,3 +47,4 @@ self.addEventListener("fetch", event => {
     )
   );
 });
+
