@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#104b36">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="manifest" href="./manifest.json">
+<title>Póker de Dados - Casino Edition</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#092d21;color:#f8edcf;font-family:Arial,sans-serif;padding:14px}
+.app{max-width:520px;margin:auto}
+header{text-align:center;padding:20px 10px;border:2px solid #c6a45a;border-radius:18px;background:linear-gradient(145deg,#176044,#0c3929);margin-bottom:16px}
+h1{color:#f4d58b;margin:0;font-size:27px}
+header p{margin:8px 0 0;color:#e5d6aa}
+.panel{background:#15543d;border:1px solid #b99850;border-radius:15px;padding:14px;margin-bottom:14px}
+label{display:block;margin-bottom:7px;color:#f4d58b}
+input,select{width:100%;padding:13px;border-radius:9px;border:1px solid #c5a45e;font-size:17px;background:#fff;color:#183d2d}
+button{border:0;border-radius:10px;padding:13px;font-size:15px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.gold{background:#d8b665;color:#173b2c}
+.dark{background:#28684e;color:white;border:1px solid #d2b05e}
+.danger{background:#8c302c;color:white}
+.players{display:flex;gap:7px;overflow-x:auto;margin-bottom:14px}
+.player-tab{flex:1;min-width:65px;background:#205b43;color:#fff;border:1px solid #bd9d59}
+.player-tab.active{background:#d8b665;color:#173b2c}
+.score{text-align:center;padding:12px;background:#0b3929;border-radius:12px;margin-bottom:14px}
+.score strong{font-size:38px;color:#f5d58b}
+.category{display:grid;grid-template-columns:42px 1fr;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid #56816b}
+.symbol{font-size:27px;font-weight:bold;text-align:center;color:#f4d58b}
+.category-info{min-width:0}
+.category-info small{color:#d8d1b5}
+.controls{display:flex;align-items:center;gap:7px;margin-top:8px;flex-wrap:wrap}
+.controls button{padding:9px 11px}
+.controls input{width:58px;text-align:center;padding:8px}
+.status{font-size:12px;margin-top:6px;color:#f4d58b}
+.total{display:flex;justify-content:space-between;align-items:center;font-size:18px;padding:13px 0}
+.total strong{font-size:27px;color:#f5d58b}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.actions button{width:100%}
+.ranking-row{display:flex;justify-content:space-between;padding:10px;border-bottom:1px solid #56816b}
+.hidden{display:none}
+footer{text-align:center;color:#b8c5b9;font-size:12px;padding:15px}
+
+/* Dados españoles de aspecto vintage, con seis resultados */
+.dice-area{margin:18px 0;padding:16px 9px;background:linear-gradient(145deg,#07502e,#063b24);border:1px solid #b89445;border-radius:14px;box-shadow:inset 0 0 18px rgba(0,0,0,.4)}
+.dice-title{text-align:center;color:#e8c879;font:19px Georgia,serif;margin-bottom:8px}
+.dice-help{text-align:center;color:#e8dfc3;font-size:13px;margin:6px 0 12px}
+.dice-row{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:12px 7px;padding:8px 0 12px}
+.die-button{width:86px;height:104px;padding:0;border:0;background:transparent;perspective:500px;touch-action:manipulation}
+.die-cube{position:relative;width:68px;height:68px;margin:auto;transform-style:preserve-3d;transform:rotateX(-25deg) rotateY(35deg);transition:transform .35s;filter:drop-shadow(3px 5px 3px rgba(0,0,0,.35))}
+.die-face{position:absolute;width:68px;height:68px;border:1px solid #c6b36f;border-radius:10px;background:linear-gradient(145deg,#fff3c4 0%,#e9d99d 58%,#c9b779 100%);box-shadow:inset 2px 2px 5px rgba(255,255,255,.75),inset -3px -3px 6px rgba(90,65,20,.17);display:flex;align-items:center;justify-content:center;backface-visibility:hidden}
+.die-front{transform:translateZ(34px)}
+.die-back{transform:rotateY(180deg) translateZ(34px)}
+.die-right{transform:rotateY(90deg) translateZ(34px)}
+.die-left{transform:rotateY(-90deg) translateZ(34px)}
+.die-top{transform:rotateX(90deg) translateZ(34px)}
+.die-bottom{transform:rotateX(-90deg) translateZ(34px)}
+.die-symbol{font: bold 43px Georgia,"Times New Roman",serif;line-height:1;text-shadow:1px 1px 1px rgba(0,0,0,.12)}
+.die-red{color:#a71919}.die-black{color:#101010}
+.die-pips{width:86%;height:86%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);place-items:center}
+.die-pip{width:10px;height:10px;border-radius:50%;box-shadow:inset 1px 1px 2px rgba(255,255,255,.35),1px 2px 2px rgba(0,0,0,.28)}
+.die-pip.red{background:#a71919}.die-pip.black{background:#101010}
+.die-pips.eight .die-pip:nth-child(5){visibility:hidden}
+.die-pips.seven .die-pip:nth-child(2),.die-pips.seven .die-pip:nth-child(8){visibility:hidden}
+.die-button.held .die-cube{filter:drop-shadow(0 0 8px #f4d36d)}
+.die-button.held:after{content:"RESERVADO";display:block;color:#f4d58b;font-size:9px;margin-top:1px}
+.die-button.rolling .die-cube{animation:dice-roll .65s ease-in-out}
+@keyframes dice-roll{0%{transform:rotateX(-25deg) rotateY(35deg)}50%{transform:rotateX(150deg) rotateY(220deg) rotateZ(100deg)}100%{transform:rotateX(-25deg) rotateY(395deg)}}
+.dice-roll-button{display:block;width:100%;margin-top:8px;padding:14px;border:1px solid #f0d58b;border-radius:10px;background:linear-gradient(180deg,#d6ad55,#a87925);color:#292013;font: bold 17px Georgia,serif}
+.roll-count{text-align:center;color:#f4d58b;font-size:14px;margin:8px 0}
+.turn-note{text-align:center;color:#e8dfc3;font-size:12px;margin:8px 0}
+@media(max-width:370px){.die-button{width:76px}.die-cube{width:62px;height:62px}.die-face{width:62px;height:62px}.die-front{transform:translateZ(31px)}.die-back{transform:rotateY(180deg) translateZ(31px)}.die-right{transform:rotateY(90deg) translateZ(31px)}.die-left{transform:rotateY(-90deg) translateZ(31px)}.die-top{transform:rotateX(90deg) translateZ(31px)}.die-bottom{transform:rotateX(-90deg) translateZ(31px)}}
+</style>
+</head>
+<body>
+<div class="app">
+<header><h1>♠ PÓKER DE DADOS ♠</h1><p>CASINO EDITION · MARCADOR Y JUEGO</p></header>
+
+<section class="panel" id="setup">
+<label for="playerCount">Número de jugadores</label>
+<select id="playerCount">
+<option value="2">2 jugadores</option><option value="3">3 jugadores</option><option value="4" selected>4 jugadores</option><option value="5">5 jugadores</option><option value="6">6 jugadores</option>
+</select>
+<div id="nameFields" style="margin-top:12px"></div>
+<button class="gold" id="startButton" style="width:100%;margin-top:12px" onclick="startGame()">COMENZAR PARTIDA</button>
+</section>
+
+<section id="game" class="hidden">
+<div class="players" id="playerTabs"></div>
+<div class="panel">
+<div class="score"><div id="currentName">JUGADOR 1</div><strong id="currentScore">0</strong><div>PUNTOS TOTALES</div></div>
+
+<div id="diceGame" class="dice-area">
+<div class="dice-title">♠ MESA DE DADOS ♠</div>
+<div class="dice-help">Toca los dados para reservarlos o liberarlos.</div>
+<div class="dice-row" id="diceRow"></div>
+<div class="roll-count" id="rollCount">Tirada 0 de 3</div>
+<div class="turn-note" id="turnNote">Pulsa lanzar para comenzar tu turno.</div>
+<button class="dice-roll-button" id="rollDice" onclick="rollDice()">🎲 LANZAR LOS CINCO DADOS</button>
+</div>
+
+<div id="categories"></div>
+<div class="total"><span>TOTAL</span><strong id="totalScore">0</strong></div>
+</div>
+<div class="panel"><h3 style="color:#f4d58b;margin-top:0">CLASIFICACIÓN</h3><div id="ranking"></div></div>
+<div class="actions"><button class="dark" onclick="editPlayers()">JUGADORES</button><button class="danger" onclick="newGame()">NUEVA PARTIDA</button></div>
+</section>
+<footer>POKER DE DADOS · CASINO EDITION</footer>
+</div>
+
+<script>
+const categories=[
+{name:"A",points:6},{name:"K",points:5},{name:"Q",points:4},
+{name:"J",points:3},{name:"9",points:2},{name:"8",points:1}
+];
+const faces=["A","K","Q","J","9","8"];
+let players=[];
+let active=0;
+let diceValues=[null,null,null,null,null];
+let held=[false,false,false,false,false];
+let rolls=0;
+let lastRollPlayer=-1;
+let editingNames=false;
+
+function save(){
+ localStorage.setItem("pokerDadosCasino",JSON.stringify({players,active}));
+}
+function load(){
+ try{
+  const data=JSON.parse(localStorage.getItem("pokerDadosCasino"));
+  if(data&&Array.isArray(data.players)){
+   players=data.players;
+   players.forEach(p=>{if(!Array.isArray(p.scores))p.scores=[null,null,null,null,null,null];});
+   active=Math.min(data.active||0,players.length-1);
+   document.getElementById("setup").classList.add("hidden");
+   document.getElementById("game").classList.remove("hidden");
+   render();return true;
+  }
+ }catch(e){}
+ return false;
+}
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+function makeNameFields(){
+ const count=Number(document.getElementById("playerCount").value);
+ const area=document.getElementById("nameFields");area.innerHTML="";
+ for(let i=0;i<count;i++){
+  const old=players[i]?.name||"";
+  area.innerHTML+=`<div style="margin-top:9px"><label for="name${i}">Jugador ${i+1}</label><input id="name${i}" maxlength="20" placeholder="Nombre del jugador ${i+1}" value="${escapeHTML(old)}"></div>`;
+ }
+}
+document.getElementById("playerCount").addEventListener("change",makeNameFields);
+function startGame(){
+ const count=Number(document.getElementById("playerCount").value);
+ players=[];
+ for(let i=0;i<count;i++){
+  const name=document.getElementById("name"+i).value.trim();
+  players.push({name:name||"Jugador "+(i+1),scores:[null,null,null,null,null,null]});
+ }
+ active=0;resetTurn();
+ document.getElementById("setup").classList.add("hidden");
+ document.getElementById("game").classList.remove("hidden");
+ save();render();
+}
+function total(player){return player.scores.reduce((sum,n,i)=>sum+(n===null?0:n*categories[i].points),0);}
+function render(){
+ if(!players.length)return;
+ active=Math.max(0,Math.min(active,players.length-1));
+ renderTabs();renderCategories();renderRanking();renderDice();
+ const p=players[active];
+ document.getElementById("currentName").textContent=p.name;
+ document.getElementById("currentScore").textContent=total(p);
+ document.getElementById("totalScore").textContent=total(p);
+}
+function renderTabs(){
+ document.getElementById("playerTabs").innerHTML=players.map((p,i)=>`<button class="player-tab ${i===active?"active":""}" onclick="selectPlayer(${i})">${escapeHTML(p.name)}</button>`).join("");
+}
+function selectPlayer(i){
+ if(i===active)return;
+ active=i;resetTurn();save();render();
+}
+function resetTurn(){
+ diceValues=[null,null,null,null,null];held=[false,false,false,false,false];rolls=0;lastRollPlayer=active;
+}
+function pipFace(count,color){
+ let cls=count===8?"eight":count===7?"seven":"";
+ let cells="";
+ for(let i=0;i<9;i++)cells+=`<span class="die-pip ${color}"></span>`;
+ return `<div class="die-pips ${cls}">${cells}</div>`;
+}
+function faceContent(value){
+ const red=["A","K","9"].includes(value);
+ if(value==="9")return pipFace(8,"red");
+ if(value==="8")return pipFace(7,"black");
+ return `<span class="die-symbol ${red?"die-red":"die-black"}">${value}</span>`;
+}
+function renderDie(value,index){
+ const shown=value||"A";
+ const top=`<div class="die-face die-top">${faceContent(shown)}</div>`;
+ const front=`<div class="die-face die-front">${pipFace(8,"red")}</div>`;
+ const right=`<div class="die-face die-right">${pipFace(7,"black")}</div>`;
+ const left=`<div class="die-face die-left"><span class="die-symbol die-black">Q</span></div>`;
+ const back=`<div class="die-face die-back"><span class="die-symbol die-red">K</span></div>`;
+ const bottom=`<div class="die-face die-bottom"><span class="die-symbol die-black">J</span></div>`;
+ return `<button class="die-button ${held[index]?"held":""}" onclick="toggleHold(${index})" aria-label="Dado ${index+1}, resultado ${shown}, ${held[index]?"reservado":"libre"}"><span class="die-cube">${top}${front}${right}${left}${back}${bottom}</span></button>`;
+}
+function renderDice(){
+ document.getElementById("diceRow").innerHTML=diceValues.map((v,i)=>renderDie(v,i)).join("");
+ document.getElementById("rollCount").textContent=`Tirada ${rolls} de 3`;
+ const complete=players[active].scores.every(v=>v!==null);
+ const btn=document.getElementById("rollDice");
+ btn.disabled=rolls>=3||complete;
+ btn.textContent=rolls===0?"🎲 LANZAR LOS CINCO DADOS":rolls>=3?"TIRADAS COMPLETADAS":"🎲 VOLVER A LANZAR";
+ document.getElementById("turnNote").textContent=complete?"Jugador ha completado todas las categorías.":rolls===0?"Pulsa lanzar para comenzar tu turno.":rolls<3?"Toca los dados que quieras conservar y vuelve a lanzar.":"Elige una categoría pendiente para anotar tu tirada.";
+}
+function toggleHold(i){
+ if(rolls===0||rolls>=3||diceValues[i]===null)return;
+ held[i]=!held[i];renderDice();
+}
+function rollDice(){
+ if(rolls>=3)return;
+ if(players[active].scores.every(v=>v!==null))return;
+ for(let i=0;i<5;i++){
+  if(rolls===0||!held[i])diceValues[i]=faces[Math.floor(Math.random()*faces.length)];
+ }
+ rolls++;
+ held=held.map(v=>rolls>=3?true:v);
+ renderDice();renderCategories();
+}
+function scoreForCategory(i){
+ if(i===0)return diceValues.filter(v=>v==="A").length;
+ return diceValues.filter(v=>v===categories[i].name||v==="A").length;
+}
+function renderCategories(){
+ const p=players[active];
+ document.getElementById("categories").innerHTML=categories.map((c,i)=>{
+  const value=p.scores[i],used=value!==null;
+  const canUse=rolls>0&&!used&&diceValues.every(v=>v!==null);
+  const suggested=canUse?scoreForCategory(i):0;
+  return `<div class="category"><div class="symbol">${c.name}</div><div class="category-info"><div><b>${c.name}</b> <small>· ${c.points} puntos por dado</small></div><div class="controls">
+  <button class="dark" onclick="changeDice(${i},-1)" ${used?"disabled":""}>−</button>
+  <input id="dice${i}" type="number" min="0" max="5" value="${used?value:0}" ${used?"disabled":""}>
+  <button class="dark" onclick="changeDice(${i},1)" ${used?"disabled":""}>+</button>
+  <button class="gold" onclick="record(${i})" ${used?"disabled":""}>${used?"OK":"MANUAL"}</button>
+  ${canUse?`<button class="gold" onclick="recordRoll(${i})">USAR TIRADA (${suggested})</button>`:""}
+  </div><div class="status">${used?`Completada · ${value*c.points} puntos <button class="dark" style="padding:5px 9px;font-size:12px" onclick="correct(${i})">CORREGIR</button>`:"Pendiente"}</div></div></div>`;
+ }).join("");
+}
+function changeDice(i,delta){
+ const field=document.getElementById("dice"+i);
+ field.value=Math.max(0,Math.min(5,(Number(field.value)||0)+delta));
+}
+function recordValue(i,value){
+ if(players[active].scores[i]!==null)return;
+ if(!Number.isInteger(value)||value<0||value>5){alert("Introduce una cantidad entre 0 y 5.");return;}
+ players[active].scores[i]=value;
+ const current=active;
+ const everyoneDone=players.every(p=>p.scores.every(v=>v!==null));
+ if(!everyoneDone){
+  for(let step=1;step<=players.length;step++){
+   const candidate=(current+step)%players.length;
+   if(players[candidate].scores.some(v=>v===null)){active=candidate;break;}
+  }
+ }
+ resetTurn();save();render();
+ if(everyoneDone){
+  setTimeout(()=>alert("¡Partida terminada! Todos los jugadores han completado sus seis categorías."),100);
+ }
+}
+function record(i){
+ const field=document.getElementById("dice"+i);
+ recordValue(i,Number(field.value));
+}
+function recordRoll(i){
+ if(rolls===0||diceValues.some(v=>v===null))return;
+ recordValue(i,scoreForCategory(i));
+}
+function correct(i){
+ if(!confirm("¿Quieres corregir esta categoría?"))return;
+ players[active].scores[i]=null;resetTurn();save();render();
+}
+function renderRanking(){
+ const sorted=players.map((p,i)=>({name:p.name,score:total(p),index:i})).sort((a,b)=>b.score-a.score);
+ document.getElementById("ranking").innerHTML=sorted.map((p,i)=>`<div class="ranking-row"><span>${i+1}. ${escapeHTML(p.name)}</span><b>${p.score} puntos</b></div>`).join("");
+}
+function editPlayers(){
+ if(!confirm("¿Quieres modificar los nombres de los jugadores?"))return;
+ document.getElementById("playerCount").value=players.length;makeNameFields();
+ players.forEach((p,i)=>{document.getElementById("name"+i).value=p.name;});
+ document.getElementById("game").classList.add("hidden");
+ document.getElementById("setup").classList.remove("hidden");
+ const button=document.getElementById("startButton");button.textContent="GUARDAR NOMBRES";button.onclick=updateNames;
+}
+function updateNames(){
+ players.forEach((p,i)=>{const name=document.getElementById("name"+i).value.trim();p.name=name||"Jugador "+(i+1);});
+ document.getElementById("setup").classList.add("hidden");document.getElementById("game").classList.remove("hidden");
+ const button=document.getElementById("startButton");button.textContent="COMENZAR PARTIDA";button.onclick=startGame;
+ save();render();
+}
+function newGame(){
+ if(!confirm("¿Empezar una nueva partida? Se borrarán todas las puntuaciones."))return;
+ players.forEach(p=>p.scores=[null,null,null,null,null,null]);active=0;resetTurn();save();render();
+}
+makeNameFields();
+load();
+</script>
+<script>
+if("serviceWorker" in navigator){
+ window.addEventListener("load",()=>{navigator.serviceWorker.register("./sw.js").then(()=>console.log("Service Worker registrado")).catch(error=>console.error("Error:",error));});
+}
+</script>
+</body>
+</html>
