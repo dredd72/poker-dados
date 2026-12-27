@@ -214,7 +214,7 @@ function renderDice(){
  document.getElementById("diceRow").innerHTML=diceValues.map((v,i)=>renderDie(v,i)).join("");
  document.getElementById("rollCount").textContent=`Tirada ${rolls} de 3`;
  const complete=players[active].scores.every(v=>v!==null);
- const btn=document.getElementById("rollDice");
+ const btn=document.getElementById("rollButton");
  btn.disabled=rolls>=3||complete;
  btn.textContent=rolls===0?"🎲 LANZAR LOS CINCO DADOS":rolls>=3?"TIRADAS COMPLETADAS":"🎲 VOLVER A LANZAR";
  document.getElementById("turnNote").textContent=complete?"Jugador ha completado todas las categorías.":rolls===0?"Pulsa lanzar para comenzar tu turno.":rolls<3?"Toca los dados que quieras conservar y vuelve a lanzar.":"Elige una categoría pendiente para anotar tu tirada.";
