@@ -89,6 +89,141 @@ button{
 }
 .hidden{display:none}
 footer{text-align:center;color:#b8c5b9;font-size:12px;padding:15px}
+
+/* =========================================
+   DADOS VINTAGE - POKER DE DADOS CASINO
+   ========================================= */
+
+.dice-area {
+    margin: 20px 0;
+    padding: 18px 12px;
+    background: linear-gradient(145deg, #07502e, #063b24);
+    border: 2px solid #b89445;
+    border-radius: 16px;
+    box-shadow: inset 0 0 18px rgba(0,0,0,.45),
+                0 5px 12px rgba(0,0,0,.3);
+}
+
+.dice-title {
+    color: #e8c879;
+    text-align: center;
+    font-family: Georgia, serif;
+    font-size: 19px;
+    margin-bottom: 18px;
+    letter-spacing: 1px;
+}
+
+.dice-row {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 13px;
+    padding: 8px 2px 14px;
+}
+
+.vintage-die {
+    position: relative;
+    width: 55px;
+    height: 55px;
+    flex: 0 0 55px;
+    border: 2px solid #c9b98e;
+    border-radius: 11px;
+    background:
+        linear-gradient(135deg, #fffdf0 0%, #eee4c9 55%, #d7c9a8 100%);
+    color: #242019;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 31px;
+    font-weight: bold;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow:
+        inset 2px 2px 4px rgba(255,255,255,.9),
+        inset -3px -3px 5px rgba(100,75,35,.18),
+        0 5px 0 #9c8b65,
+        0 7px 10px rgba(0,0,0,.45);
+    text-shadow: 1px 1px 1px rgba(255,255,255,.7);
+    cursor: pointer;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .15s, box-shadow .15s;
+}
+
+.vintage-die:nth-child(2n) {
+    color: #8d202b;
+}
+
+.vintage-die:active {
+    transform: translateY(3px);
+    box-shadow:
+        inset 2px 2px 4px rgba(255,255,255,.8),
+        0 2px 0 #9c8b65,
+        0 3px 5px rgba(0,0,0,.4);
+}
+
+.vintage-die.held {
+    border: 3px solid #e8bd54;
+    box-shadow:
+        0 0 0 2px rgba(232,189,84,.25),
+        inset 2px 2px 4px rgba(255,255,255,.9),
+        0 5px 0 #9c8b65,
+        0 0 13px rgba(255,204,75,.65);
+    transform: translateY(-4px);
+}
+
+.vintage-die.held::after {
+    content: "★";
+    position: absolute;
+    top: -12px;
+    right: -9px;
+    width: 21px;
+    height: 21px;
+    border-radius: 50%;
+    background: #c99a35;
+    color: #fff8df;
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #f5d98b;
+}
+
+.dice-instructions {
+    color: #e8dfc3;
+    text-align: center;
+    font-size: 13px;
+    margin-top: 8px;
+}
+
+.dice-roll-button {
+    display: block;
+    width: 100%;
+    margin-top: 15px;
+    padding: 14px;
+    border: 1px solid #f0d58b;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #d6ad55, #a87925);
+    color: #292013;
+    font-family: Georgia, serif;
+    font-size: 17px;
+    font-weight: bold;
+    box-shadow: 0 4px 0 #76521b;
+    cursor: pointer;
+}
+
+.dice-roll-button:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 #76521b;
+}
+
+.dice-roll-button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
 </style>
 </head>
 <body>
