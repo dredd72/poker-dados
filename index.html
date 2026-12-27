@@ -203,7 +203,7 @@ function faceContent(value){
 function renderDie(value,index){
  const shown=value||"A";
  const top=`<div class="die-face die-top">${faceContent(shown)}</div>`;
- const front=`<div class="die-face die-front" style="background:red;color:white;font-size:20px">PRUEBA</div>`;
+ const front=`<div class="die-face die-front">${faceContent(shown)}</div>`;
  const right=`<div class="die-face die-right">${pipFace(7,"black")}</div>`;
  const left=`<div class="die-face die-left"><span class="die-symbol die-black">Q</span></div>`;
  const back=`<div class="die-face die-back"><span class="die-symbol die-red">K</span></div>`;
