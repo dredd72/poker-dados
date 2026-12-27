@@ -223,7 +223,7 @@ function toggleHold(i){
  if(rolls===0||rolls>=3||diceValues[i]===null)return;
  held[i]=!held[i];renderDice();
 }
-function rollDice(){
+function doDiceRoll(){
  if(rolls>=3)return;
  if(players[active].scores.every(v=>v!==null))return;
  for(let i=0;i<5;i++){
