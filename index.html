@@ -90,18 +90,18 @@ button{
 .hidden{display:none}
 footer{text-align:center;color:#b8c5b9;font-size:12px;padding:15px}
 
+
 /* =========================================
-   DADOS VINTAGE - POKER DE DADOS CASINO
+   DADOS ESPAÑOLES - MODELO TRIDIMENSIONAL
    ========================================= */
 
 .dice-area {
     margin: 20px 0;
-    padding: 18px 12px;
+    padding: 20px 10px;
     background: linear-gradient(145deg, #07502e, #063b24);
-    border: 2px solid #b89445;
-    border-radius: 16px;
-    box-shadow: inset 0 0 18px rgba(0,0,0,.45),
-                0 5px 12px rgba(0,0,0,.3);
+    border: 1px solid #b89445;
+    border-radius: 14px;
+    box-shadow: inset 0 0 18px rgba(0,0,0,.4);
 }
 
 .dice-title {
@@ -109,8 +109,7 @@ footer{text-align:center;color:#b8c5b9;font-size:12px;padding:15px}
     text-align: center;
     font-family: Georgia, serif;
     font-size: 19px;
-    margin-bottom: 18px;
-    letter-spacing: 1px;
+    margin-bottom: 22px;
 }
 
 .dice-row {
@@ -118,77 +117,113 @@ footer{text-align:center;color:#b8c5b9;font-size:12px;padding:15px}
     justify-content: center;
     align-items: center;
     flex-wrap: wrap;
-    gap: 13px;
-    padding: 8px 2px 14px;
+    gap: 20px 12px;
+    padding: 12px 0 22px;
 }
 
-.vintage-die {
+.die-button {
+    width: 82px;
+    height: 100px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    perspective: 500px;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.die-cube {
     position: relative;
-    width: 55px;
-    height: 55px;
-    flex: 0 0 55px;
-    border: 2px solid #c9b98e;
-    border-radius: 11px;
-    background:
-        linear-gradient(135deg, #fffdf0 0%, #eee4c9 55%, #d7c9a8 100%);
-    color: #242019;
+    width: 66px;
+    height: 66px;
+    margin: auto;
+    transform-style: preserve-3d;
+    transform: rotateX(-25deg) rotateY(35deg);
+    transition: transform .3s;
+}
+
+.die-face {
+    position: absolute;
+    width: 66px;
+    height: 66px;
+    box-sizing: border-box;
+    border: 1px solid #c9b979;
+    border-radius: 9px;
+    background: linear-gradient(145deg, #fff4c9, #e1cf91 75%, #cbb978);
+    box-shadow: inset 2px 2px 5px rgba(255,255,255,.7),
+                inset -3px -3px 6px rgba(90,65,20,.16);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    backface-visibility: hidden;
+}
+
+.die-front  { transform: translateZ(33px); }
+.die-back   { transform: rotateY(180deg) translateZ(33px); }
+.die-right  { transform: rotateY(90deg) translateZ(33px); }
+.die-left   { transform: rotateY(-90deg) translateZ(33px); }
+.die-top    { transform: rotateX(90deg) translateZ(33px); }
+.die-bottom { transform: rotateX(-90deg) translateZ(33px); }
+
+.die-symbol {
     font-family: Georgia, "Times New Roman", serif;
-    font-size: 31px;
+    font-size: 43px;
     font-weight: bold;
     line-height: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow:
-        inset 2px 2px 4px rgba(255,255,255,.9),
-        inset -3px -3px 5px rgba(100,75,35,.18),
-        0 5px 0 #9c8b65,
-        0 7px 10px rgba(0,0,0,.45);
-    text-shadow: 1px 1px 1px rgba(255,255,255,.7);
-    cursor: pointer;
-    user-select: none;
-    -webkit-tap-highlight-color: transparent;
-    transition: transform .15s, box-shadow .15s;
+    text-shadow: 1px 1px 1px rgba(0,0,0,.12);
 }
 
-.vintage-die:nth-child(2n) {
-    color: #8d202b;
+.die-red {
+    color: #a71919;
 }
 
-.vintage-die:active {
-    transform: translateY(3px);
-    box-shadow:
-        inset 2px 2px 4px rgba(255,255,255,.8),
-        0 2px 0 #9c8b65,
-        0 3px 5px rgba(0,0,0,.4);
+.die-black {
+    color: #101010;
 }
 
-.vintage-die.held {
-    border: 3px solid #e8bd54;
-    box-shadow:
-        0 0 0 2px rgba(232,189,84,.25),
-        inset 2px 2px 4px rgba(255,255,255,.9),
-        0 5px 0 #9c8b65,
-        0 0 13px rgba(255,204,75,.65);
-    transform: translateY(-4px);
+.die-pips {
+    width: 84%;
+    height: 84%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    place-items: center;
 }
 
-.vintage-die.held::after {
-    content: "★";
-    position: absolute;
-    top: -12px;
-    right: -9px;
-    width: 21px;
-    height: 21px;
+.die-pip {
+    width: 11px;
+    height: 11px;
     border-radius: 50%;
-    background: #c99a35;
-    color: #fff8df;
-    font-family: Arial, sans-serif;
-    font-size: 12px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid #f5d98b;
+    box-shadow: inset 1px 1px 2px rgba(255,255,255,.35),
+                1px 2px 2px rgba(0,0,0,.25);
+}
+
+.die-pip.red {
+    background: #a71919;
+}
+
+.die-pip.black {
+    background: #101010;
+}
+
+.die-pips.eight .die-pip:nth-child(5),
+.die-pips.seven .die-pip:nth-child(2),
+.die-pips.seven .die-pip:nth-child(8) {
+    visibility: hidden;
+}
+
+.die-button.held .die-cube {
+    filter: drop-shadow(0 0 7px #f4d36d);
+}
+
+.die-button.rolling .die-cube {
+    animation: dice-roll .65s ease-in-out;
+}
+
+@keyframes dice-roll {
+    0%   { transform: rotateX(-25deg) rotateY(35deg) rotateZ(0); }
+    50%  { transform: rotateX(150deg) rotateY(220deg) rotateZ(100deg); }
+    100% { transform: rotateX(-25deg) rotateY(395deg) rotateZ(0); }
 }
 
 .dice-instructions {
@@ -210,13 +245,7 @@ footer{text-align:center;color:#b8c5b9;font-size:12px;padding:15px}
     font-family: Georgia, serif;
     font-size: 17px;
     font-weight: bold;
-    box-shadow: 0 4px 0 #76521b;
     cursor: pointer;
-}
-
-.dice-roll-button:active {
-    transform: translateY(3px);
-    box-shadow: 0 1px 0 #76521b;
 }
 
 .dice-roll-button:disabled {
