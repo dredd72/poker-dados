@@ -1,11 +1,18 @@
 
-const CACHE = "poker-dados-v5";
+const CACHE = "poker-dados-v6";
 
 const FILES = [
   "./",
   "./index.html",
   "./manifest.json",
-  "./icon.svg"
+  "./icon.svg",
+  "./audio/roll-one.mp3",
+  "./audio/roll-few.mp3",
+  "./audio/roll-many.mp3",
+  "./audio/roll-many-alt.mp3",
+  "./audio/button.mp3",
+  "./audio/hold.mp3",
+  "./audio/release.mp3"
 ];
 
 self.addEventListener("install", event => {
