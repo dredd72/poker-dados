@@ -1,5 +1,5 @@
 
-const CACHE = "poker-dados-v6";
+const CACHE = "poker-dados-v7";
 
 const FILES = [
   "./",

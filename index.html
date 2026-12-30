@@ -69,8 +69,10 @@ footer{text-align:center;color:#b8c5b9;font-size:12px;padding:15px}
 .die-pips.seven .die-pip:nth-child(2),.die-pips.seven .die-pip:nth-child(8){visibility:hidden}
 .die-button.held .die-cube{filter:drop-shadow(0 0 8px #f4d36d)}
 .die-button.held:after{content:"RESERVADO";display:block;color:#f4d58b;font-size:9px;margin-top:1px}
-.die-button.rolling .die-cube{animation:dice-roll .65s ease-in-out}
-@keyframes dice-roll{0%{transform:rotateX(-25deg) rotateY(35deg)}50%{transform:rotateX(150deg) rotateY(220deg) rotateZ(100deg)}100%{transform:rotateX(-25deg) rotateY(395deg)}}
+.die-button:disabled{opacity:1;cursor:default}
+.die-button.rolling .die-cube{animation:dice-shake .16s ease-in-out infinite alternate}
+@keyframes dice-shake{from{transform:translate(-2px,0) rotateX(-25deg) rotateY(35deg) rotateZ(-4deg)}to{transform:translate(2px,-4px) rotateX(-20deg) rotateY(39deg) rotateZ(4deg)}}
+@media(prefers-reduced-motion:reduce){.die-button.rolling .die-cube{animation:none}}
 .dice-roll-button{display:block;width:100%;margin-top:8px;padding:14px;border:1px solid #f0d58b;border-radius:10px;background:linear-gradient(180deg,#d6ad55,#a87925);color:#292013;font: bold 17px Georgia,serif}
 .sound-toggle{display:block;margin:10px auto 0;padding:7px 12px;font-size:12px;background:#0b3929;color:#f4d58b;border:1px solid #b89445;border-radius:20px}
 .sound-toggle[aria-pressed="false"]{color:#d8d1b5;border-color:#56816b}
@@ -131,6 +133,7 @@ let rolls=0;
 let lastRollPlayer=-1;
 let editingNames=false;
 let nameDraft=[];
+let rollInProgress=false;
 
 // Sonidos de objetos grabados en la realidad y editados para el juego.
 // CC0: Oldome (cubilete y dados, incl. tapete de fieltro):
@@ -148,6 +151,7 @@ const audioBytes=new Map(),audioBuffers=new Map();
 let diceAudioContext=null,masterGain=null;
 let rollSource=null,uiSource=null;
 let soundEpoch=0,rollSerial=0,uiSerial=0,alternateRoll=false;
+let finishPendingRollSound=null;
 function renderSoundToggle(){
  const button=document.getElementById("soundToggle");
  button.textContent=diceSoundEnabled?"🔊 SONIDO ACTIVADO":"🔇 SONIDO DESACTIVADO";
@@ -184,6 +188,7 @@ function stopDiceSound(){
  soundEpoch++;rollSerial++;uiSerial++;
  stopSource(rollSource);stopSource(uiSource);
  rollSource=null;uiSource=null;
+ if(finishPendingRollSound)finishPendingRollSound();
 }
 function toggleDiceSound(){
  diceSoundEnabled=!diceSoundEnabled;
@@ -193,39 +198,64 @@ function toggleDiceSound(){
  renderSoundToggle();
 }
 function playSound(name,isRoll=false){
- if(!diceSoundEnabled||!AudioContextClass)return;
+ if(!diceSoundEnabled||!AudioContextClass)return Promise.resolve();
  const epoch=soundEpoch,serial=isRoll?++rollSerial:++uiSerial;
- if(isRoll){stopSource(rollSource);rollSource=null;}
- else{stopSource(uiSource);uiSource=null;}
- try{
-  if(!diceAudioContext){
-   diceAudioContext=new AudioContextClass();
-   masterGain=diceAudioContext.createGain();
-   masterGain.gain.value=.88;
-   masterGain.connect(diceAudioContext.destination);
+ if(isRoll){
+  stopSource(rollSource);rollSource=null;
+  if(finishPendingRollSound)finishPendingRollSound();
+ }else{stopSource(uiSource);uiSource=null;}
+ return new Promise(resolve=>{
+  let finished=false,timer=null,source=null;
+  const finish=()=>{
+   if(finished)return;
+   finished=true;clearTimeout(timer);
+   if(finishPendingRollSound===finish)finishPendingRollSound=null;
+   resolve();
+  };
+  if(isRoll){
+   finishPendingRollSound=finish;
+   // Si falla la carga o el permiso de audio, el turno nunca se bloquea.
+   timer=setTimeout(()=>{stopSource(source);if(rollSource===source)rollSource=null;finish();},4000);
   }
-  const context=diceAudioContext;
-  // El contexto se inicia directamente desde una pulsación, también en Android.
-  const ready=context.state==="running"?Promise.resolve():context.resume();
-  Promise.all([ready,decodeSound(name,context)]).then(([,buffer])=>{
-   if(!diceSoundEnabled||epoch!==soundEpoch||serial!==(isRoll?rollSerial:uiSerial)||context.state!=="running")return;
-   const source=context.createBufferSource();
-   source.buffer=buffer;source.connect(masterGain);
-   if(isRoll)rollSource=source;else uiSource=source;
-   source.onended=()=>{
-    source.disconnect();
-    if(rollSource===source)rollSource=null;
-    if(uiSource===source)uiSource=null;
-   };
-   source.start();
-  }).catch(()=>{});
- }catch(e){/* Un error del audio no interrumpe el juego. */}
+  try{
+   if(!diceAudioContext){
+    diceAudioContext=new AudioContextClass();
+    masterGain=diceAudioContext.createGain();
+    masterGain.gain.value=.88;
+    masterGain.connect(diceAudioContext.destination);
+   }
+   const context=diceAudioContext;
+   // El contexto se inicia directamente desde una pulsación, también en Android.
+   const ready=context.state==="running"?Promise.resolve():context.resume();
+   Promise.all([ready,decodeSound(name,context)]).then(([,buffer])=>{
+    if(finished||!diceSoundEnabled||epoch!==soundEpoch||serial!==(isRoll?rollSerial:uiSerial)||context.state!=="running"){
+     finish();return;
+    }
+    source=context.createBufferSource();
+    source.buffer=buffer;source.connect(masterGain);
+    if(isRoll)rollSource=source;else uiSource=source;
+    source.onended=()=>{
+     source.disconnect();
+     if(rollSource===source)rollSource=null;
+     if(uiSource===source)uiSource=null;
+     finish();
+    };
+    source.start();
+    if(isRoll){
+     // La finalización normal es onended, no una espera fija. Este límite
+     // solo evita quedar atrapado si Chrome interrumpe el contexto de audio.
+     clearTimeout(timer);
+     timer=setTimeout(()=>{stopSource(source);if(rollSource===source)rollSource=null;finish();},Math.ceil(buffer.duration*1000)+1200);
+    }
+   }).catch(()=>finish());
+  }catch(e){finish();}
+ });
 }
 function playDiceSound(count){
- if(count<1)return;
+ if(count<1)return Promise.resolve();
  let name=count===1?"roll-one":count<=3?"roll-few":"roll-many";
  if(count>=4){alternateRoll=!alternateRoll;if(!alternateRoll)name="roll-many-alt";}
- playSound(name,true);
+ return playSound(name,true);
 }
 // El sonido del cubilete y de las retenciones se activa en su lógica propia.
 // Los demás botones comparten un clic corto, sin duplicar efectos.
@@ -306,7 +336,7 @@ function renderTabs(){
  document.getElementById("playerTabs").innerHTML=players.map((p,i)=>`<button class="player-tab ${i===active?"active":""}" onclick="selectPlayer(${i})">${escapeHTML(p.name)}</button>`).join("");
 }
 function selectPlayer(i){
- if(i===active)return;
+ if(rollInProgress||i===active)return;
  active=i;resetTurn();save();render();
 }
 function resetTurn(){
@@ -332,32 +362,43 @@ function renderDie(value,index){
  const left=`<div class="die-face die-left"><span class="die-symbol die-black">Q</span></div>`;
  const back=`<div class="die-face die-back"><span class="die-symbol die-red">K</span></div>`;
  const bottom=`<div class="die-face die-bottom"><span class="die-symbol die-black">J</span></div>`;
- return `<button class="die-button ${held[index]?"held":""}" onclick="toggleHold(${index})" aria-label="Dado ${index+1}, resultado ${shown}, ${held[index]?"reservado":"libre"}"><span class="die-cube">${top}${front}${right}${left}${back}${bottom}</span></button>`;
+ return `<button class="die-button ${held[index]?"held":""} ${rollInProgress&&!held[index]?"rolling":""}" ${rollInProgress?"disabled":""} onclick="toggleHold(${index})" aria-label="Dado ${index+1}, resultado ${shown}, ${held[index]?"reservado":"libre"}"><span class="die-cube">${top}${front}${right}${left}${back}${bottom}</span></button>`;
 }
 function renderDice(){
  document.getElementById("diceRow").innerHTML=diceValues.map((v,i)=>renderDie(v,i)).join("");
- document.getElementById("rollCount").textContent=`Tirada ${rolls} de 3`;
+ document.getElementById("diceGame").setAttribute("aria-busy",String(rollInProgress));
+ document.getElementById("rollCount").textContent=rollInProgress?`Tirada ${rolls+1} de 3 · lanzando…`:`Tirada ${rolls} de 3`;
  const complete=players[active].scores.every(v=>v!==null);
  const btn=document.getElementById("rollButton");
- btn.disabled=rolls>=3||complete;
- btn.textContent=rolls===0?"🎲 LANZAR LOS CINCO DADOS":rolls>=3?"TIRADAS COMPLETADAS":"🎲 VOLVER A LANZAR";
- document.getElementById("turnNote").textContent=complete?"Jugador ha completado todas las categorías.":rolls===0?"Pulsa lanzar para comenzar tu turno.":rolls<3?"Toca los dados que quieras conservar y vuelve a lanzar.":"Elige una categoría pendiente para anotar tu tirada.";
+ btn.disabled=rollInProgress||rolls>=3||complete;
+ btn.textContent=rollInProgress?"🎲 LANZANDO…":rolls===0?"🎲 LANZAR LOS CINCO DADOS":rolls>=3?"TIRADAS COMPLETADAS":"🎲 VOLVER A LANZAR";
+ document.getElementById("turnNote").textContent=rollInProgress?"Espera a que termine el lanzamiento.":complete?"Jugador ha completado todas las categorías.":rolls===0?"Pulsa lanzar para comenzar tu turno.":rolls<3?"Toca los dados que quieras conservar y vuelve a lanzar.":"Elige una categoría pendiente para anotar tu tirada.";
 }
 function toggleHold(i){
- if(rolls===0||rolls>=3||diceValues[i]===null)return;
+ if(rollInProgress||rolls===0||rolls>=3||diceValues[i]===null)return;
  held[i]=!held[i];playSound(held[i]?"hold":"release");renderDice();
 }
-function doDiceRoll(){
- if(rolls>=3)return;
+function lockRollControls(){
+ document.querySelectorAll("#playerTabs button, #categories button, #categories input, .actions button").forEach(control=>{control.disabled=true;});
+}
+async function doDiceRoll(){
+ if(rollInProgress||rolls>=3)return;
  if(players[active].scores.every(v=>v!==null))return;
- const rolledCount=rolls===0?5:held.filter(v=>!v).length;
- for(let i=0;i<5;i++){
-  if(rolls===0||!held[i])diceValues[i]=faces[Math.floor(Math.random()*faces.length)];
+ const rollingIndices=Array.from({length:5},(_,i)=>i).filter(i=>rolls===0||!held[i]);
+ // Mantener tanto las caras visibles como el resultado anterior hasta el
+ // final REAL de la grabación. Los dados reservados permanecen intactos.
+ rollInProgress=true;
+ renderDice();lockRollControls();
+ try{await playDiceSound(rollingIndices.length);}
+ catch(e){/* Una incidencia de audio no debe impedir la tirada. */}
+ finally{
+  for(const i of rollingIndices)diceValues[i]=faces[Math.floor(Math.random()*faces.length)];
+  rolls++;
+  held=held.map(v=>rolls>=3?true:v);
+  rollInProgress=false;
+  document.querySelectorAll(".actions button").forEach(control=>{control.disabled=false;});
+  render();
  }
- rolls++;
- held=held.map(v=>rolls>=3?true:v);
- renderDice();renderCategories();
- playDiceSound(rolledCount);
 }
 function scoreForCategory(i){
  if(i===0)return diceValues.filter(v=>v==="A").length;
@@ -379,10 +420,12 @@ function renderCategories(){
  }).join("");
 }
 function changeDice(i,delta){
+ if(rollInProgress)return;
  const field=document.getElementById("dice"+i);
  field.value=Math.max(0,Math.min(5,(Number(field.value)||0)+delta));
 }
 function recordValue(i,value){
+ if(rollInProgress)return;
  if(players[active].scores[i]!==null)return;
  if(!Number.isInteger(value)||value<0||value>5){alert("Introduce una cantidad entre 0 y 5.");return;}
  players[active].scores[i]=value;
@@ -408,6 +451,7 @@ function recordRoll(i){
  recordValue(i,scoreForCategory(i));
 }
 function correct(i){
+ if(rollInProgress)return;
  if(!confirm("¿Quieres corregir esta categoría?"))return;
  players[active].scores[i]=null;resetTurn();save();render();
 }
@@ -416,6 +460,7 @@ function renderRanking(){
  document.getElementById("ranking").innerHTML=sorted.map((p,i)=>`<div class="ranking-row"><span>${i+1}. ${escapeHTML(p.name)}</span><b>${p.score} puntos</b></div>`).join("");
 }
 function editPlayers(){
+ if(rollInProgress)return;
  if(!confirm("¿Quieres modificar el número o los nombres de los jugadores?"))return;
  editingNames=true;nameDraft=players.map(p=>p.name);
  document.getElementById("playerCount").value=players.length;makeNameFields();
@@ -443,6 +488,7 @@ function updateNames(){
  closePlayerSetup();save();render();
 }
 function newGame(){
+ if(rollInProgress)return;
  if(!confirm("¿Empezar una nueva partida? Se borrarán todas las puntuaciones."))return;
  players.forEach(p=>p.scores=[null,null,null,null,null,null]);active=0;resetTurn();save();render();
 }
