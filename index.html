@@ -28,6 +28,18 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .players{display:flex;gap:7px;overflow-x:auto;margin-bottom:14px}
 .player-tab{flex:1;min-width:65px;background:#205b43;color:#fff;border:1px solid #bd9d59}
 .player-tab.active{background:#d8b665;color:#173b2c}
+.player-tab:disabled{opacity:.82}
+.player-control{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:8px;align-items:end;margin-top:8px}
+.player-control label{font-size:13px;margin:0 0 5px}
+.player-control input,.player-control select{min-width:0;padding:11px 8px;font-size:14px}
+.player-control select{font-size:13px}
+@media(max-width:370px){.player-control{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.bot-chip{font-size:11px;color:#f5d58b;background:#154632;border:1px solid #b89445;border-radius:20px;padding:2px 6px;white-space:nowrap;display:inline-block}
+.bot-message{font-size:13px;text-align:center;color:#f5d58b;margin:10px 0;min-height:18px}
+.bot-message.hidden{display:none}
+.bot-ranking{display:block;color:#dfcc98;font-size:11px;margin-top:3px}
+#diceGame[data-bot="true"] .dice-help{color:#f5d58b}
+#diceGame[data-bot="true"] #rollButton:disabled{opacity:.8}
 .score{text-align:center;padding:12px;background:#0b3929;border-radius:12px;margin-bottom:14px}
 .score strong{font-size:38px;color:#f5d58b}
 .category{display:grid;grid-template-columns:42px 1fr;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid #56816b}
@@ -85,6 +97,7 @@ footer{text-align:center;color:#b8c5b9;font-size:12px;padding:15px}
 <select id="playerCount">
 <option value="2">2 jugadores</option><option value="3">3 jugadores</option><option value="4" selected>4 jugadores</option><option value="5">5 jugadores</option><option value="6">6 jugadores</option>
 </select>
+<div style="font-size:13px;color:#e8dfc3;margin-top:10px">Combina jugadores humanos con rivales CPU. Puedes escoger el nivel de cada rival.</div>
 <div id="nameFields" style="margin-top:12px"></div>
 <button class="gold" id="startButton" style="width:100%;margin-top:12px" onclick="startGame()">COMENZAR PARTIDA</button>
 <button class="dark hidden" id="cancelPlayersButton" style="width:100%;margin-top:9px" onclick="cancelEditPlayers()">CANCELAR</button>
@@ -97,10 +110,11 @@ footer{text-align:center;color:#b8c5b9;font-size:12px;padding:15px}
 
 <div id="diceGame" class="dice-area">
 <div class="dice-title">♠ MESA DE DADOS ♠</div>
-<div class="dice-help">Toca los dados para reservarlos o liberarlos.</div>
+<div class="dice-help" id="diceHelp">Toca los dados para reservarlos o liberarlos.</div>
 <div class="dice-row" id="diceRow"></div>
 <div class="roll-count" id="rollCount">Tirada 0 de 3</div>
 <div class="turn-note" id="turnNote">Pulsa lanzar para comenzar tu turno.</div>
+<div class="bot-message hidden" id="botMessage" role="status" aria-live="polite"></div>
 <button class="dice-roll-button" id="rollButton" onclick="doDiceRoll()">🎲 LANZAR LOS CINCO DADOS</button>
 <button type="button" class="sound-toggle" id="soundToggle" aria-label="Sonido de dados" aria-pressed="true" onclick="toggleDiceSound()">🔊 SONIDO ACTIVADO</button>
 </div>
@@ -127,8 +141,141 @@ let held=[false,false,false,false,false];
 let rolls=0;
 let lastRollPlayer=-1;
 let editingNames=false;
-let nameDraft=[];
+let nameDraft=[],controlDraft=[];
 let rollInProgress=false;
+const controlLabels={human:"Humano",easy:"CPU · Fácil",normal:"CPU · Normal",hard:"CPU · Difícil"};
+let botTarget=null,botMessage="",botRun=null,botEpoch=0;
+const botPause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function controlOf(p){return p&&["easy","normal","hard"].includes(p.control)?p.control:"human";}
+function isBot(p=players[active]){return !!p&&controlOf(p)!=="human";}
+function hasPending(p){return !!p&&p.scores.some(v=>v===null);}
+function isBotActive(){return isBot()&&hasPending(players[active]);}
+function gameVisible(){return !editingNames&&!document.getElementById("game").classList.contains("hidden");}
+function stopBot(){botEpoch++;botRun=null;botMessage="";}
+function botValid(run){return botRun===run&&run.epoch===botEpoch&&run.player===active&&isBotActive()&&gameVisible();}
+function botSay(message){botMessage=message;renderDice();}
+function ensureBotTurn(){
+ if(botRun||rollInProgress||!isBotActive()||!gameVisible())return;
+ const run={epoch:botEpoch,player:active};
+ botRun=run;
+ // Mantiene un turno por vez incluso al editar o recargar.
+ void playBotTurn(run);
+}
+function matchesCategory(value,i){return value===categories[i].name||(i!==0&&value==="A");}
+// Cada cara se tira con la misma función aleatoria que usa el jugador humano.
+// No hay acceso a resultados futuros; la dificultad sólo modifica la estrategia.
+// Valor esperado de una categoría después de conservar todos sus aciertos.
+function expectedBotScore(i,count,remaining){
+ const chance=i===0?1/6:1/3;
+ return (count+(5-count)*(1-Math.pow(1-chance,remaining)))*categories[i].points;
+}
+let botFutureValues=null;
+function optimalBotValues(){
+ if(botFutureValues)return botFutureValues;
+ // Las 252 composiciones de cinco dados, ponderadas por sus permutaciones.
+ // V[mask] es la mejor puntuación esperada de todas las categorías pendientes.
+ const outcomes=[],counts=Array(6).fill(0);
+ function visit(face,left){
+  if(face===5){
+   counts[5]=left;
+   const factorial=n=>n<2?1:n*factorial(n-1);
+   const weight=120/counts.reduce((p,n)=>p*factorial(n),1)/7776;
+   outcomes.push({weight,points:counts.map((n,i)=>expectedBotScore(i,n+(i?counts[0]:0),2))});
+   return;
+  }
+  for(let n=0;n<=left;n++){counts[face]=n;visit(face+1,left-n);}
+ }
+ visit(0,5);
+ const values=Array(64).fill(0);
+ for(let mask=1;mask<64;mask++){
+  const candidates=categories.flatMap((_,i)=>mask&(1<<i)?[i]:[]);
+  for(const outcome of outcomes){
+   let best=-Infinity;
+   for(const i of candidates)best=Math.max(best,outcome.points[i]+values[mask^(1<<i)]);
+   values[mask]+=outcome.weight*best;
+  }
+ }
+ botFutureValues=values;return values;
+}
+function chooseBotTarget(level,values,pending,remaining){
+ const choices=pending.map(i=>{
+  const count=values.filter(v=>matchesCategory(v,i)).length;
+  const expected=expectedBotScore(i,count,remaining);
+  const baseline=expectedBotScore(i,0,3);
+  return {i,count,expected,quality:expected-.7*baseline};
+ });
+ if(level==="easy"){
+  choices.sort((a,b)=>b.count-a.count||b.expected-a.expected);
+  // Acepta opciones subóptimas, nunca categorías ya anotadas.
+  const options=choices.filter(c=>c.count>=Math.max(0,choices[0].count-1));
+  const pool=Math.random()<.20?choices:options;
+  return pool[Math.floor(Math.random()*pool.length)].i;
+ }
+ if(level==="normal"){
+  choices.sort((a,b)=>b.quality-a.quality||b.count-a.count);
+ }else{
+  // Optimiza el valor esperado de la partida completa, sin conocer
+  // ninguna tirada futura. La categoría se fija después de la primera.
+  const future=optimalBotValues();
+  const mask=pending.reduce((m,i)=>m|(1<<i),0);
+  choices.sort((a,b)=>(b.expected+future[mask^(1<<b.i)])-(a.expected+future[mask^(1<<a.i)]));
+ }
+ return choices[0].i;
+}
+async function playBotTurn(run){
+ let failed=false;
+ try{
+  await botPause(650);
+  if(!botValid(run))return;
+  const p=players[active];
+  if(rolls===0){
+   botSay(p.name+" lanza los cinco dados…");
+   await doDiceRoll(true);
+   if(!botValid(run))return;
+  }
+  if(botTarget===null){
+   const pending=p.scores.flatMap((v,i)=>v===null?[i]:[]);
+   botTarget=chooseBotTarget(controlOf(p),diceValues,pending,3-rolls);
+   save();
+  }
+  // La categoría elegida tras la primera tirada permanece fija. Los ases
+  // sirven de comodín excepto cuando la categoría que se está jugando es A.
+  while(botValid(run)){
+   const category=botTarget;
+   const keep=diceValues.map(v=>matchesCategory(v,category));
+   const count=keep.filter(Boolean).length;
+   if(rolls>=3||count===5){
+    held=keep.slice();save();
+    botSay(p.name+" anota "+count+" × "+categories[category].name+" = "+count*categories[category].points+" puntos");
+    await botPause(1100);
+    if(!botValid(run))return;
+    recordValue(category,count,true);
+    return;
+   }
+   held=keep;save();
+   if(count)playSound("hold");
+   botSay(p.name+" reserva "+count+" dado"+(count===1?"":"s")+" para "+categories[category].name+" ("+(3-rolls)+" tirada"+(3-rolls===1?"":"s")+" restante"+(3-rolls===1?"":"s")+")");
+   await botPause(850);
+   if(!botValid(run))return;
+   botSay(p.name+" vuelve a lanzar…");
+   await doDiceRoll(true);
+  }
+ }catch(e){
+  failed=true;
+  if(botValid(run)){
+   // Un imprevisto no debe dejar al usuario bloqueado en un turno de CPU.
+   botSay("No se pudo completar el turno. Puedes editar jugadores o iniciar otra partida.");
+   console.error("Turno CPU",e);
+  }
+  return;
+ }finally{
+  if(botRun===run){botRun=null;
+   // En caso de error no entra en un bucle de reintentos.
+   if(!failed)ensureBotTurn();
+  }
+ }
+}
+
 
 // Sonidos de objetos grabados en la realidad y editados para el juego.
 // CC0: Oldome (cubilete y dados, incl. tapete de fieltro):
@@ -263,7 +410,10 @@ renderSoundToggle();
 if(AudioContextClass){for(const name of soundFiles)fetchSound(name).catch(()=>{});}
 
 function save(){
- localStorage.setItem("pokerDadosCasino",JSON.stringify({players,active}));
+ const data={players,active};
+ // Reanuda el turno CPU sin repetir tiradas si la PWA se cierra.
+ if(isBot()&&rolls>0)data.botTurn={player:active,rolls,values:diceValues.slice(),held:held.slice(),target:botTarget};
+ localStorage.setItem("pokerDadosCasino",JSON.stringify(data));
 }
 function load(){
  try{
@@ -271,7 +421,13 @@ function load(){
   if(data&&Array.isArray(data.players)){
    players=data.players;
    players.forEach(p=>{if(!Array.isArray(p.scores))p.scores=[null,null,null,null,null,null];});
-   active=Math.min(data.active||0,players.length-1);
+   active=Math.max(0,Math.min(data.active||0,players.length-1));
+   const t=data.botTurn;
+   if(isBot()&&t&&t.player===active&&[1,2,3].includes(t.rolls)&&Array.isArray(t.values)&&t.values.length===5&&t.values.every(v=>faces.includes(v))){
+    diceValues=t.values.slice();rolls=t.rolls;
+    held=Array.isArray(t.held)&&t.held.length===5?t.held.map(Boolean):Array(5).fill(false);
+    botTarget=Number.isInteger(t.target)&&t.target>=0&&t.target<6&&players[active].scores[t.target]===null?t.target:null;
+   }
    document.getElementById("setup").classList.add("hidden");
    document.getElementById("game").classList.remove("hidden");
    render();return true;
@@ -284,13 +440,16 @@ function escapeHTML(s){
 }
 function rememberNameFields(){
  document.querySelectorAll("#nameFields input").forEach((field,i)=>{nameDraft[i]=field.value;});
+ document.querySelectorAll("#nameFields select").forEach((field,i)=>{controlDraft[i]=field.value;});
 }
 function makeNameFields(){
  const count=Number(document.getElementById("playerCount").value);
  const area=document.getElementById("nameFields");area.innerHTML="";
  for(let i=0;i<count;i++){
   const old=nameDraft[i]??players[i]?.name??"";
-  area.innerHTML+=`<div style="margin-top:9px"><label for="name${i}">Jugador ${i+1}</label><input id="name${i}" maxlength="20" placeholder="Nombre del jugador ${i+1}" value="${escapeHTML(old)}"></div>`;
+  const control=controlDraft[i]??controlOf(players[i]);
+   const options=Object.entries(controlLabels).map(([v,label])=>`<option value="${v}" ${v===control?"selected":""}>${label}</option>`).join("");
+   area.innerHTML+=`<div class="player-control"><div><label for="name${i}">Jugador ${i+1}</label><input id="name${i}" maxlength="20" placeholder="Nombre" value="${escapeHTML(old)}"></div><div><label for="control${i}">Control</label><select id="control${i}" aria-label="Control del jugador ${i+1}">${options}</select></div></div>`;
  }
 }
 document.getElementById("playerCount").addEventListener("change",()=>{
@@ -301,11 +460,16 @@ function collectPlayerNames(){
  if(!Number.isInteger(count)||count<2||count>6){alert("Selecciona entre 2 y 6 jugadores.");return null;}
  const fields=Array.from({length:count},(_,i)=>document.getElementById("name"+i));
  if(fields.some(field=>!field)){alert("No se pudieron leer todos los nombres. Vuelve a elegir el número de jugadores.");return null;}
- return fields.map((field,i)=>field.value.trim()||"Jugador "+(i+1));
+ const settings=fields.map((field,i)=>{
+  const control=document.getElementById("control"+i)?.value||"human";
+  return {name:field.value.trim()||(control==="human"?"Jugador ":"CPU ")+(i+1),control};
+ });
+ if(!settings.some(p=>p.control==="human")){alert("Debe haber al menos un jugador humano.");return null;}
+ return settings;
 }
-function emptyPlayer(name){return {name,scores:Array(6).fill(null)};}
+function emptyPlayer(name,control="human"){return control==="human"?{name,scores:Array(6).fill(null)}:{name,control,scores:Array(6).fill(null)};}
 function closePlayerSetup(){
- editingNames=false;nameDraft=[];
+ editingNames=false;nameDraft=[];controlDraft=[];
  document.getElementById("setup").classList.add("hidden");
  document.getElementById("game").classList.remove("hidden");
  const button=document.getElementById("startButton");button.textContent="COMENZAR PARTIDA";button.onclick=startGame;
@@ -313,7 +477,7 @@ function closePlayerSetup(){
 }
 function startGame(){
  const names=collectPlayerNames();if(!names)return;
- players=names.map(emptyPlayer);
+ players=names.map(p=>emptyPlayer(p.name,p.control));
  active=0;resetTurn();closePlayerSetup();
  save();render();
 }
@@ -323,19 +487,20 @@ function render(){
  active=Math.max(0,Math.min(active,players.length-1));
  renderTabs();renderCategories();renderRanking();renderDice();
  const p=players[active];
- document.getElementById("currentName").textContent=p.name;
+ document.getElementById("currentName").textContent=p.name+(isBot(p)?" · 🤖 "+controlLabels[controlOf(p)]:"");
  document.getElementById("currentScore").textContent=total(p);
  document.getElementById("totalScore").textContent=total(p);
+ ensureBotTurn();
 }
 function renderTabs(){
- document.getElementById("playerTabs").innerHTML=players.map((p,i)=>`<button class="player-tab ${i===active?"active":""}" onclick="selectPlayer(${i})">${escapeHTML(p.name)}</button>`).join("");
+ document.getElementById("playerTabs").innerHTML=players.map((p,i)=>`<button class="player-tab ${i===active?"active":""}" onclick="selectPlayer(${i})" ${isBotActive()||isBot(p)?"disabled":""}>${isBot(p)?"🤖 ":""}${escapeHTML(p.name)}</button>`).join("");
 }
 function selectPlayer(i){
- if(rollInProgress||i===active)return;
+ if(rollInProgress||isBotActive()||isBot(players[i])||i===active)return;
  active=i;resetTurn();save();render();
 }
 function resetTurn(){
- diceValues=[null,null,null,null,null];held=[false,false,false,false,false];rolls=0;lastRollPlayer=active;
+ diceValues=[null,null,null,null,null];held=[false,false,false,false,false];rolls=0;lastRollPlayer=active;botTarget=null;botMessage="";
 }
 // Geometría vectorial propia basada en los dados clásicos de cubilete:
  // As (punto grande), K roja, Q y J negras, ocho puntos rojos y siete negros.
@@ -359,7 +524,7 @@ function faceContent(value){
 }
 function renderDie(value,index){
  const shown=value||"A";
- return `<button class="die-button ${held[index]?"held":""} ${rollInProgress&&!held[index]?"rolling":""}" ${rollInProgress?"disabled":""} onclick="toggleHold(${index})" aria-label="Dado ${index+1}, resultado ${shown}, ${held[index]?"reservado":"libre"}" aria-pressed="${held[index]}"><span class="die-cube"><span class="die-face die-front">${faceContent(shown)}</span></span><span class="die-status" aria-hidden="true">${held[index]?"RESERVADO":""}</span></button>`;
+ return `<button class="die-button ${held[index]?"held":""} ${rollInProgress&&!held[index]?"rolling":""}" ${rollInProgress||isBot()?"disabled":""} onclick="toggleHold(${index})" aria-label="Dado ${index+1}, resultado ${shown}, ${held[index]?"reservado":"libre"}" aria-pressed="${held[index]}"><span class="die-cube"><span class="die-face die-front">${faceContent(shown)}</span></span><span class="die-status" aria-hidden="true">${held[index]?"RESERVADO":""}</span></button>`;
 }
 function renderDice(){
  document.getElementById("diceRow").innerHTML=diceValues.map((v,i)=>renderDie(v,i)).join("");
@@ -367,19 +532,24 @@ function renderDice(){
  document.getElementById("rollCount").textContent=rollInProgress?`Tirada ${rolls+1} de 3 · lanzando…`:`Tirada ${rolls} de 3`;
  const complete=players[active].scores.every(v=>v!==null);
  const btn=document.getElementById("rollButton");
- btn.disabled=rollInProgress||rolls>=3||complete;
- btn.textContent=rollInProgress?"🎲 LANZANDO…":rolls===0?"🎲 LANZAR LOS CINCO DADOS":rolls>=3?"TIRADAS COMPLETADAS":"🎲 VOLVER A LANZAR";
- document.getElementById("turnNote").textContent=rollInProgress?"Espera a que termine el lanzamiento.":complete?"Jugador ha completado todas las categorías.":rolls===0?"Pulsa lanzar para comenzar tu turno.":rolls<3?"Toca los dados que quieras conservar y vuelve a lanzar.":"Elige una categoría pendiente para anotar tu tirada.";
+ btn.disabled=rollInProgress||isBot()||rolls>=3||complete;
+ btn.textContent=rollInProgress?"🎲 LANZANDO…":isBot()?"🤖 TURNO DE LA MÁQUINA":rolls===0?"🎲 LANZAR LOS CINCO DADOS":rolls>=3?"TIRADAS COMPLETADAS":"🎲 VOLVER A LANZAR";
+ const automated=isBot();
+ document.getElementById("diceGame").dataset.bot=String(automated);
+ document.getElementById("diceHelp").textContent=automated?"Observa cómo juega la máquina.":"Toca los dados para reservarlos o liberarlos.";
+ const note=document.getElementById("botMessage");
+ note.textContent=automated?botMessage:"";note.classList.toggle("hidden",!automated||!botMessage);
+ document.getElementById("turnNote").textContent=automated?(complete?"CPU ha completado todas las categorías.":"La máquina juega automáticamente."):rollInProgress?"Espera a que termine el lanzamiento.":complete?"Jugador ha completado todas las categorías.":rolls===0?"Pulsa lanzar para comenzar tu turno.":rolls<3?"Toca los dados que quieras conservar y vuelve a lanzar.":"Elige una categoría pendiente para anotar tu tirada.";
 }
 function toggleHold(i){
- if(rollInProgress||rolls===0||rolls>=3||diceValues[i]===null)return;
+ if(rollInProgress||isBot()||rolls===0||rolls>=3||diceValues[i]===null)return;
  held[i]=!held[i];playSound(held[i]?"hold":"release");renderDice();
 }
 function lockRollControls(){
  document.querySelectorAll("#playerTabs button, #categories button, #categories input, .actions button").forEach(control=>{control.disabled=true;});
 }
-async function doDiceRoll(){
- if(rollInProgress||rolls>=3)return;
+async function doDiceRoll(fromBot=false){
+ if(rollInProgress||rolls>=3||isBot()!==fromBot)return;
  if(players[active].scores.every(v=>v!==null))return;
  const rollingIndices=Array.from({length:5},(_,i)=>i).filter(i=>rolls===0||!held[i]);
  // Mantener tanto las caras visibles como el resultado anterior hasta el
@@ -393,6 +563,7 @@ async function doDiceRoll(){
   rolls++;
   held=held.map(v=>rolls>=3?true:v);
   rollInProgress=false;
+  if(fromBot)save();
   document.querySelectorAll(".actions button").forEach(control=>{control.disabled=false;});
   render();
  }
@@ -404,25 +575,25 @@ function scoreForCategory(i){
 function renderCategories(){
  const p=players[active];
  document.getElementById("categories").innerHTML=categories.map((c,i)=>{
-  const value=p.scores[i],used=value!==null;
-  const canUse=rolls>0&&!used&&diceValues.every(v=>v!==null);
+  const value=p.scores[i],used=value!==null,automated=isBot(p);
+  const canUse=!automated&&rolls>0&&!used&&diceValues.every(v=>v!==null);
   const suggested=canUse?scoreForCategory(i):0;
   return `<div class="category"><div class="symbol"><span class="mini-die">${faceContent(c.name)}</span></div><div class="category-info"><div><b>${c.name}</b> <small>· ${c.points} puntos por dado</small></div><div class="controls">
-  <button class="dark" onclick="changeDice(${i},-1)" ${used?"disabled":""}>−</button>
-  <input id="dice${i}" type="number" min="0" max="5" value="${used?value:0}" ${used?"disabled":""}>
-  <button class="dark" onclick="changeDice(${i},1)" ${used?"disabled":""}>+</button>
-  <button class="gold" onclick="record(${i})" ${used?"disabled":""}>${used?"OK":"MANUAL"}</button>
+  <button class="dark" onclick="changeDice(${i},-1)" ${used||automated?"disabled":""}>−</button>
+  <input id="dice${i}" type="number" min="0" max="5" value="${used?value:0}" ${used||automated?"disabled":""}>
+  <button class="dark" onclick="changeDice(${i},1)" ${used||automated?"disabled":""}>+</button>
+  <button class="gold" onclick="record(${i})" ${used||automated?"disabled":""}>${used?"OK":"MANUAL"}</button>
   ${canUse?`<button class="gold" onclick="recordRoll(${i})">USAR TIRADA (${suggested})</button>`:""}
-  </div><div class="status">${used?`Completada · ${value*c.points} puntos <button class="dark" style="padding:5px 9px;font-size:12px" onclick="correct(${i})">CORREGIR</button>`:"Pendiente"}</div></div></div>`;
+  </div><div class="status">${used?`Completada · ${value*c.points} puntos ${automated?"":`<button class="dark" style="padding:5px 9px;font-size:12px" onclick="correct(${i})">CORREGIR</button>`}`:"Pendiente"}</div></div></div>`;
  }).join("");
 }
 function changeDice(i,delta){
- if(rollInProgress)return;
+ if(rollInProgress||isBot())return;
  const field=document.getElementById("dice"+i);
  field.value=Math.max(0,Math.min(5,(Number(field.value)||0)+delta));
 }
-function recordValue(i,value){
- if(rollInProgress)return;
+function recordValue(i,value,fromBot=false){
+ if(rollInProgress||isBot()!==fromBot)return;
  if(players[active].scores[i]!==null)return;
  if(!Number.isInteger(value)||value<0||value>5){alert("Introduce una cantidad entre 0 y 5.");return;}
  players[active].scores[i]=value;
@@ -448,18 +619,18 @@ function recordRoll(i){
  recordValue(i,scoreForCategory(i));
 }
 function correct(i){
- if(rollInProgress)return;
+ if(rollInProgress||isBot())return;
  if(!confirm("¿Quieres corregir esta categoría?"))return;
  players[active].scores[i]=null;resetTurn();save();render();
 }
 function renderRanking(){
- const sorted=players.map((p,i)=>({name:p.name,score:total(p),index:i})).sort((a,b)=>b.score-a.score);
- document.getElementById("ranking").innerHTML=sorted.map((p,i)=>`<div class="ranking-row"><span>${i+1}. ${escapeHTML(p.name)}</span><b>${p.score} puntos</b></div>`).join("");
+ const sorted=players.map((p,i)=>({name:p.name,score:total(p),index:i,control:controlOf(p)})).sort((a,b)=>b.score-a.score);
+ document.getElementById("ranking").innerHTML=sorted.map((p,i)=>`<div class="ranking-row"><span>${i+1}. ${escapeHTML(p.name)}${p.control!=="human"?`<small class="bot-ranking">🤖 ${controlLabels[p.control]}</small>`:""}</span><b>${p.score} puntos</b></div>`).join("");
 }
 function editPlayers(){
  if(rollInProgress)return;
- if(!confirm("¿Quieres modificar el número o los nombres de los jugadores?"))return;
- editingNames=true;nameDraft=players.map(p=>p.name);
+ if(!confirm("¿Quieres modificar el número, los nombres o el control de los jugadores?"))return;
+ stopBot();editingNames=true;nameDraft=players.map(p=>p.name);controlDraft=players.map(controlOf);
  document.getElementById("playerCount").value=players.length;makeNameFields();
  document.getElementById("game").classList.add("hidden");
  document.getElementById("setup").classList.remove("hidden");
@@ -479,15 +650,24 @@ function updateNames(){
   if(!confirm("Se quitarán los siguientes jugadores y sus puntuaciones: "+removed+". ¿Continuar?"))return;
  }
  const previousActive=active;
- players=names.map((name,i)=>players[i]?{...players[i],name}:emptyPlayer(name));
+ const wasBot=isBot(players[previousActive]);
+ const nextIndex=Math.min(previousActive,count-1);
+ const willBeBot=names[nextIndex].control!=="human";
+ if(nextIndex===previousActive&&wasBot!==willBeBot&&rolls>0&&!confirm("El cambio de control reinicia las tiradas del turno actual, sin borrar puntuaciones. ¿Continuar?"))return;
+ players=names.map((settings,i)=>{
+  if(!players[i])return emptyPlayer(settings.name,settings.control);
+  const p={...players[i],name:settings.name};
+  if(settings.control==="human")delete p.control;else p.control=settings.control;
+  return p;
+ });
  active=Math.max(0,Math.min(previousActive,count-1));
- if(active!==previousActive)resetTurn();
+ if(active!==previousActive||wasBot!==isBot())resetTurn();
  closePlayerSetup();save();render();
 }
 function newGame(){
  if(rollInProgress)return;
  if(!confirm("¿Empezar una nueva partida? Se borrarán todas las puntuaciones."))return;
- players.forEach(p=>p.scores=[null,null,null,null,null,null]);active=0;resetTurn();save();render();
+ stopBot();players.forEach(p=>p.scores=[null,null,null,null,null,null]);active=0;resetTurn();save();render();
 }
 makeNameFields();
 load();
