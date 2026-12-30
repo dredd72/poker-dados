@@ -37,6 +37,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .bot-chip{font-size:11px;color:#f5d58b;background:#154632;border:1px solid #b89445;border-radius:20px;padding:2px 6px;white-space:nowrap;display:inline-block}
 .bot-message{font-size:13px;text-align:center;color:#f5d58b;margin:10px 0;min-height:18px}
 .bot-message.hidden{display:none}
+.double-info{margin:9px 0;padding:8px 10px;text-align:center;border:1px solid #d5b86b;border-radius:9px;color:#ffe4a0;background:#19472b;font-size:13px;font-weight:bold}
+.double-info.hidden,.double-options.hidden{display:none}
+.double-options{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:9px 0}
+.double-options button{padding:9px 12px;background:#d8b665;color:#173b2c;font-size:13px}
+.category.double-target{border:1px solid #d8b665;border-radius:9px;background:#194b35;padding:9px 5px}
+.category.double-locked{opacity:.68}
+.controls input{min-width:58px}
 .bot-ranking{display:block;color:#dfcc98;font-size:11px;margin-top:3px}
 #diceGame[data-bot="true"] .dice-help{color:#f5d58b}
 #diceGame[data-bot="true"] #rollButton:disabled{opacity:.8}
@@ -115,6 +122,8 @@ footer{text-align:center;color:#b8c5b9;font-size:12px;padding:15px}
 <div class="roll-count" id="rollCount">Tirada 0 de 3</div>
 <div class="turn-note" id="turnNote">Pulsa lanzar para comenzar tu turno.</div>
 <div class="bot-message hidden" id="botMessage" role="status" aria-live="polite"></div>
+<div class="double-info hidden" id="doubleInfo" role="status" aria-live="polite"></div>
+<div class="double-options hidden" id="doubleOptions"></div>
 <button class="dice-roll-button" id="rollButton" onclick="doDiceRoll()">🎲 LANZAR LOS CINCO DADOS</button>
 <button type="button" class="sound-toggle" id="soundToggle" aria-label="Sonido de dados" aria-pressed="true" onclick="toggleDiceSound()">🔊 SONIDO ACTIVADO</button>
 </div>
@@ -145,6 +154,24 @@ let nameDraft=[],controlDraft=[];
 let rollInProgress=false;
 const controlLabels={human:"Humano",easy:"CPU · Fácil",normal:"CPU · Normal",hard:"CPU · Difícil"};
 let botTarget=null,botMessage="",botRun=null,botEpoch=0;
+// Doblarse: quintillas acumuladas, figura fija y posible relanzamiento pendiente.
+// Los dados anteriores siguen visibles durante el sonido, pero no se cuentan dos veces.
+let doubleBase=0,doubleCategory=null,doubleAwaiting=false;
+function currentMatches(i){return diceValues.filter(v=>matchesCategory(v,i)).length;}
+function doubleCandidates(){
+ if(rolls===0||rolls>=3||doubleAwaiting||!players[active])return [];
+ return categories.flatMap((_,i)=>players[active].scores[i]===null&&(doubleCategory===null||doubleCategory===i)&&currentMatches(i)===5?[i]:[]);
+}
+function bankDouble(i){
+ if(!doubleCandidates().includes(i))return false;
+ doubleCategory=i;doubleBase+=5;held=Array(5).fill(false);doubleAwaiting=true;
+ save();return true;
+}
+async function startDouble(i){
+ if(isBot()||rollInProgress||!bankDouble(i))return;
+ await doDiceRoll();
+}
+
 const botPause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function controlOf(p){return p&&["easy","normal","hard"].includes(p.control)?p.control:"human";}
 function isBot(p=players[active]){return !!p&&controlOf(p)!=="human";}
@@ -165,9 +192,27 @@ function matchesCategory(value,i){return value===categories[i].name||(i!==0&&val
 // Cada cara se tira con la misma función aleatoria que usa el jugador humano.
 // No hay acceso a resultados futuros; la dificultad sólo modifica la estrategia.
 // Valor esperado de una categoría después de conservar todos sus aciertos.
+const expectedDoubleCache=new Map();
 function expectedBotScore(i,count,remaining){
  const chance=i===0?1/6:1/3;
- return (count+(5-count)*(1-Math.pow(1-chance,remaining)))*categories[i].points;
+ const key=[i===0?0:1,count,remaining].join(":");
+ if(!expectedDoubleCache.has(key)){
+  let result=count;
+  if(remaining>0){
+   const bank=count===5?5:0;
+   const kept=count===5?0:count;
+   const n=5-kept;
+   let expected=0,coefficient=1;
+   for(let j=0;j<=n;j++){
+    const probability=coefficient*Math.pow(chance,j)*Math.pow(1-chance,n-j);
+    expected+=probability*expectedBotScore(i,kept+j,remaining-1)/categories[i].points;
+    coefficient=coefficient*(n-j)/(j+1);
+   }
+   result=bank+expected;
+  }
+  expectedDoubleCache.set(key,result);
+ }
+ return expectedDoubleCache.get(key)*categories[i].points;
 }
 let botFutureValues=null;
 function optimalBotValues(){
@@ -180,7 +225,8 @@ function optimalBotValues(){
    counts[5]=left;
    const factorial=n=>n<2?1:n*factorial(n-1);
    const weight=120/counts.reduce((p,n)=>p*factorial(n),1)/7776;
-   outcomes.push({weight,points:counts.map((n,i)=>expectedBotScore(i,n+(i?counts[0]:0),2))});
+   const matches=counts.map((n,i)=>n+(i?counts[0]:0));
+   outcomes.push({weight,matches,points:matches.map((n,i)=>expectedBotScore(i,n,2))});
    return;
   }
   for(let n=0;n<=left;n++){counts[face]=n;visit(face+1,left-n);}
@@ -191,14 +237,17 @@ function optimalBotValues(){
   const candidates=categories.flatMap((_,i)=>mask&(1<<i)?[i]:[]);
   for(const outcome of outcomes){
    let best=-Infinity;
-   for(const i of candidates)best=Math.max(best,outcome.points[i]+values[mask^(1<<i)]);
+   const full=candidates.filter(i=>outcome.matches[i]===5);
+   for(const i of full.length?full:candidates)best=Math.max(best,outcome.points[i]+values[mask^(1<<i)]);
    values[mask]+=outcome.weight*best;
   }
  }
  botFutureValues=values;return values;
 }
 function chooseBotTarget(level,values,pending,remaining){
- const choices=pending.map(i=>{
+ // Una quintilla permite doblarse: nunca desperdiciar esa oportunidad.
+ const full=remaining>0?pending.filter(i=>values.every(v=>matchesCategory(v,i))):[];
+ const choices=(full.length?full:pending).map(i=>{
   const count=values.filter(v=>matchesCategory(v,i)).length;
   const expected=expectedBotScore(i,count,remaining);
   const baseline=expectedBotScore(i,0,3);
@@ -228,11 +277,12 @@ async function playBotTurn(run){
   await botPause(650);
   if(!botValid(run))return;
   const p=players[active];
-  if(rolls===0){
+  if(rolls===0||doubleAwaiting){
    botSay(p.name+" lanza los cinco dados…");
    await doDiceRoll(true);
    if(!botValid(run))return;
   }
+  if(doubleCategory!==null)botTarget=doubleCategory;
   if(botTarget===null){
    const pending=p.scores.flatMap((v,i)=>v===null?[i]:[]);
    botTarget=chooseBotTarget(controlOf(p),diceValues,pending,3-rolls);
@@ -244,12 +294,20 @@ async function playBotTurn(run){
    const category=botTarget;
    const keep=diceValues.map(v=>matchesCategory(v,category));
    const count=keep.filter(Boolean).length;
-   if(rolls>=3||count===5){
-    held=keep.slice();save();
-    botSay(p.name+" anota "+count+" × "+categories[category].name+" = "+count*categories[category].points+" puntos");
+   if(count===5&&rolls<3&&bankDouble(category)){
+    botSay(p.name+" se dobla: "+doubleBase+" "+categories[category].name+" acumulados. Lanza los cinco dados.");
     await botPause(1100);
     if(!botValid(run))return;
-    recordValue(category,count,true);
+    await doDiceRoll(true);
+    continue;
+   }
+   if(rolls>=3||count===5){
+    held=keep.slice();save();
+    const totalCount=doubleBase+count;
+    botSay(p.name+" anota "+totalCount+" × "+categories[category].name+" = "+totalCount*categories[category].points+" puntos");
+    await botPause(1100);
+    if(!botValid(run))return;
+    recordValue(category,totalCount,true);
     return;
    }
    held=keep;save();
@@ -413,6 +471,7 @@ function save(){
  const data={players,active};
  // Reanuda el turno CPU sin repetir tiradas si la PWA se cierra.
  if(isBot()&&rolls>0)data.botTurn={player:active,rolls,values:diceValues.slice(),held:held.slice(),target:botTarget};
+ if(doubleBase>0)data.doubleTurn={player:active,rolls,values:diceValues.slice(),held:held.slice(),category:doubleCategory,base:doubleBase,awaiting:doubleAwaiting};
  localStorage.setItem("pokerDadosCasino",JSON.stringify(data));
 }
 function load(){
@@ -427,6 +486,12 @@ function load(){
     diceValues=t.values.slice();rolls=t.rolls;
     held=Array.isArray(t.held)&&t.held.length===5?t.held.map(Boolean):Array(5).fill(false);
     botTarget=Number.isInteger(t.target)&&t.target>=0&&t.target<6&&players[active].scores[t.target]===null?t.target:null;
+   }
+   const d=data.doubleTurn;
+   if(d&&d.player===active&&[1,2,3].includes(d.rolls)&&[5,10].includes(d.base)&&d.base<=d.rolls*5&&Number.isInteger(d.category)&&d.category>=0&&d.category<6&&players[active].scores[d.category]===null&&Array.isArray(d.values)&&d.values.length===5&&d.values.every(v=>faces.includes(v))){
+    diceValues=d.values.slice();rolls=d.rolls;doubleBase=d.base;doubleCategory=d.category;doubleAwaiting=!!d.awaiting&&rolls<3;
+    held=doubleAwaiting?Array(5).fill(false):Array.isArray(d.held)&&d.held.length===5?d.held.map(Boolean):Array(5).fill(false);
+    if(isBot())botTarget=doubleCategory;
    }
    document.getElementById("setup").classList.add("hidden");
    document.getElementById("game").classList.remove("hidden");
@@ -497,10 +562,11 @@ function renderTabs(){
 }
 function selectPlayer(i){
  if(rollInProgress||isBotActive()||isBot(players[i])||i===active)return;
+ if(doubleBase>0&&!confirm("Cambiar de jugador descarta las figuras acumuladas de este turno. ¿Continuar?"))return;
  active=i;resetTurn();save();render();
 }
 function resetTurn(){
- diceValues=[null,null,null,null,null];held=[false,false,false,false,false];rolls=0;lastRollPlayer=active;botTarget=null;botMessage="";
+ diceValues=[null,null,null,null,null];held=[false,false,false,false,false];rolls=0;lastRollPlayer=active;botTarget=null;botMessage="";doubleBase=0;doubleCategory=null;doubleAwaiting=false;
 }
 // Geometría vectorial propia basada en los dados clásicos de cubilete:
  // As (punto grande), K roja, Q y J negras, ocho puntos rojos y siete negros.
@@ -524,7 +590,7 @@ function faceContent(value){
 }
 function renderDie(value,index){
  const shown=value||"A";
- return `<button class="die-button ${held[index]?"held":""} ${rollInProgress&&!held[index]?"rolling":""}" ${rollInProgress||isBot()?"disabled":""} onclick="toggleHold(${index})" aria-label="Dado ${index+1}, resultado ${shown}, ${held[index]?"reservado":"libre"}" aria-pressed="${held[index]}"><span class="die-cube"><span class="die-face die-front">${faceContent(shown)}</span></span><span class="die-status" aria-hidden="true">${held[index]?"RESERVADO":""}</span></button>`;
+ return `<button class="die-button ${held[index]?"held":""} ${rollInProgress&&!held[index]?"rolling":""}" ${rollInProgress||isBot()||doubleAwaiting?"disabled":""} onclick="toggleHold(${index})" aria-label="Dado ${index+1}, resultado ${shown}, ${held[index]?"reservado":"libre"}" aria-pressed="${held[index]}"><span class="die-cube"><span class="die-face die-front">${faceContent(shown)}</span></span><span class="die-status" aria-hidden="true">${held[index]?"RESERVADO":""}</span></button>`;
 }
 function renderDice(){
  document.getElementById("diceRow").innerHTML=diceValues.map((v,i)=>renderDie(v,i)).join("");
@@ -532,8 +598,20 @@ function renderDice(){
  document.getElementById("rollCount").textContent=rollInProgress?`Tirada ${rolls+1} de 3 · lanzando…`:`Tirada ${rolls} de 3`;
  const complete=players[active].scores.every(v=>v!==null);
  const btn=document.getElementById("rollButton");
- btn.disabled=rollInProgress||isBot()||rolls>=3||complete;
- btn.textContent=rollInProgress?"🎲 LANZANDO…":isBot()?"🤖 TURNO DE LA MÁQUINA":rolls===0?"🎲 LANZAR LOS CINCO DADOS":rolls>=3?"TIRADAS COMPLETADAS":"🎲 VOLVER A LANZAR";
+ const eligible=isBot()?[]:doubleCandidates();
+ btn.disabled=rollInProgress||isBot()||rolls>=3||complete||eligible.length>1;
+ btn.textContent=rollInProgress?"🎲 LANZANDO…":isBot()?"🤖 TURNO DE LA MÁQUINA":rolls===0||doubleAwaiting?"🎲 LANZAR LOS CINCO DADOS":rolls>=3?"TIRADAS COMPLETADAS":eligible.length===1?"🎲 DOBLARSE (+5 "+categories[eligible[0]].name+")":eligible.length>1?"ELIGE FIGURA PARA DOBLARTE":"🎲 VOLVER A LANZAR";
+ const info=document.getElementById("doubleInfo");
+ if(doubleBase>0){
+  const current=doubleAwaiting?0:currentMatches(doubleCategory);
+  info.textContent="DOBLADO · "+doubleBase+" "+categories[doubleCategory].name+" acumulados"+(doubleAwaiting?" · Vuelve a lanzar los cinco dados.":" + "+current+" actuales = "+(doubleBase+current));
+ }else if(!rollInProgress&&eligible.length>0){
+  info.textContent=eligible.length===1?"¡Quintilla! Puedes doblarte y sumar más figuras.":"¡Cinco ases! Elige la figura con la que quieres doblarte.";
+ }else info.textContent="";
+ info.classList.toggle("hidden",!info.textContent);
+ const options=document.getElementById("doubleOptions");
+ options.innerHTML=!rollInProgress&&eligible.length>1?eligible.map(i=>`<button onclick="startDouble(${i})">DOBLARSE ${categories[i].name}</button>`).join(""):"";
+ options.classList.toggle("hidden",!options.innerHTML);
  const automated=isBot();
  document.getElementById("diceGame").dataset.bot=String(automated);
  document.getElementById("diceHelp").textContent=automated?"Observa cómo juega la máquina.":"Toca los dados para reservarlos o liberarlos.";
@@ -542,8 +620,8 @@ function renderDice(){
  document.getElementById("turnNote").textContent=automated?(complete?"CPU ha completado todas las categorías.":"La máquina juega automáticamente."):rollInProgress?"Espera a que termine el lanzamiento.":complete?"Jugador ha completado todas las categorías.":rolls===0?"Pulsa lanzar para comenzar tu turno.":rolls<3?"Toca los dados que quieras conservar y vuelve a lanzar.":"Elige una categoría pendiente para anotar tu tirada.";
 }
 function toggleHold(i){
- if(rollInProgress||isBot()||rolls===0||rolls>=3||diceValues[i]===null)return;
- held[i]=!held[i];playSound(held[i]?"hold":"release");renderDice();
+ if(rollInProgress||isBot()||doubleAwaiting||rolls===0||rolls>=3||diceValues[i]===null)return;
+ held[i]=!held[i];if(doubleBase>0)save();playSound(held[i]?"hold":"release");renderDice();
 }
 function lockRollControls(){
  document.querySelectorAll("#playerTabs button, #categories button, #categories input, .actions button").forEach(control=>{control.disabled=true;});
@@ -551,7 +629,12 @@ function lockRollControls(){
 async function doDiceRoll(fromBot=false){
  if(rollInProgress||rolls>=3||isBot()!==fromBot)return;
  if(players[active].scores.every(v=>v!==null))return;
- const rollingIndices=Array.from({length:5},(_,i)=>i).filter(i=>rolls===0||!held[i]);
+ if(!fromBot&&!doubleAwaiting){
+  const candidates=doubleCandidates();
+  if(candidates.length>1)return;
+  if(candidates.length===1)bankDouble(candidates[0]);
+ }
+ const rollingIndices=Array.from({length:5},(_,i)=>i).filter(i=>rolls===0||doubleAwaiting||!held[i]);
  // Mantener tanto las caras visibles como el resultado anterior hasta el
  // final REAL de la grabación. Los dados reservados permanecen intactos.
  rollInProgress=true;
@@ -560,42 +643,48 @@ async function doDiceRoll(fromBot=false){
  catch(e){/* Una incidencia de audio no debe impedir la tirada. */}
  finally{
   for(const i of rollingIndices)diceValues[i]=faces[Math.floor(Math.random()*faces.length)];
-  rolls++;
+  rolls++;doubleAwaiting=false;
   held=held.map(v=>rolls>=3?true:v);
   rollInProgress=false;
-  if(fromBot)save();
+  if(fromBot||doubleBase>0)save();
   document.querySelectorAll(".actions button").forEach(control=>{control.disabled=false;});
   render();
  }
 }
 function scoreForCategory(i){
- if(i===0)return diceValues.filter(v=>v==="A").length;
- return diceValues.filter(v=>v===categories[i].name||v==="A").length;
+ if(doubleCategory!==null&&i!==doubleCategory)return 0;
+ return (doubleCategory===i?doubleBase:0)+(doubleAwaiting?0:currentMatches(i));
 }
 function renderCategories(){
  const p=players[active];
  document.getElementById("categories").innerHTML=categories.map((c,i)=>{
   const value=p.scores[i],used=value!==null,automated=isBot(p);
-  const canUse=!automated&&rolls>0&&!used&&diceValues.every(v=>v!==null);
+  const locked=doubleCategory!==null&&doubleCategory!==i;
+  const disabled=used||automated||locked||doubleAwaiting;
+  const canUse=!disabled&&rolls>0&&diceValues.every(v=>v!==null);
   const suggested=canUse?scoreForCategory(i):0;
-  return `<div class="category"><div class="symbol"><span class="mini-die">${faceContent(c.name)}</span></div><div class="category-info"><div><b>${c.name}</b> <small>· ${c.points} puntos por dado</small></div><div class="controls">
-  <button class="dark" onclick="changeDice(${i},-1)" ${used||automated?"disabled":""}>−</button>
-  <input id="dice${i}" type="number" min="0" max="5" value="${used?value:0}" ${used||automated?"disabled":""}>
-  <button class="dark" onclick="changeDice(${i},1)" ${used||automated?"disabled":""}>+</button>
-  <button class="gold" onclick="record(${i})" ${used||automated?"disabled":""}>${used?"OK":"MANUAL"}</button>
+  const isTarget=doubleCategory===i;
+  return `<div class="category ${isTarget?"double-target":locked?"double-locked":""}"><div class="symbol"><span class="mini-die">${faceContent(c.name)}</span></div><div class="category-info"><div><b>${c.name}</b> <small>· ${c.points} puntos por dado</small></div><div class="controls">
+  <button class="dark" onclick="changeDice(${i},-1)" ${disabled?"disabled":""}>−</button>
+  <input id="dice${i}" type="number" min="${isTarget?doubleBase:0}" max="${isTarget?doubleBase+5:15}" value="${used?value:isTarget?scoreForCategory(i):0}" ${disabled?"disabled":""}>
+  <button class="dark" onclick="changeDice(${i},1)" ${disabled?"disabled":""}>+</button>
+  <button class="gold" onclick="record(${i})" ${disabled?"disabled":""}>${used?"OK":"MANUAL"}</button>
   ${canUse?`<button class="gold" onclick="recordRoll(${i})">USAR TIRADA (${suggested})</button>`:""}
-  </div><div class="status">${used?`Completada · ${value*c.points} puntos ${automated?"":`<button class="dark" style="padding:5px 9px;font-size:12px" onclick="correct(${i})">CORREGIR</button>`}`:"Pendiente"}</div></div></div>`;
+  </div><div class="status">${used?`Completada · ${value*c.points} puntos ${automated||doubleBase>0?"":`<button class="dark" style="padding:5px 9px;font-size:12px" onclick="correct(${i})">CORREGIR</button>`}` :isTarget?"Figura fijada al doblarse":locked?"No disponible en este turno":"Pendiente"}</div></div></div>`;
  }).join("");
 }
 function changeDice(i,delta){
  if(rollInProgress||isBot())return;
  const field=document.getElementById("dice"+i);
- field.value=Math.max(0,Math.min(5,(Number(field.value)||0)+delta));
+ if(!field||field.disabled)return;
+ field.value=Math.max(Number(field.min),Math.min(Number(field.max),(Number(field.value)||0)+delta));
 }
 function recordValue(i,value,fromBot=false){
- if(rollInProgress||isBot()!==fromBot)return;
- if(players[active].scores[i]!==null)return;
- if(!Number.isInteger(value)||value<0||value>5){alert("Introduce una cantidad entre 0 y 5.");return;}
+ if(rollInProgress||isBot()!==fromBot||doubleAwaiting)return;
+ if(!Number.isInteger(i)||i<0||i>=categories.length||players[active].scores[i]!==null)return;
+ if(doubleCategory!==null&&i!==doubleCategory)return;
+ const min=doubleCategory===i?doubleBase:0,max=doubleCategory===i?doubleBase+5:15;
+ if(!Number.isInteger(value)||value<min||value>max){alert("Introduce una cantidad entre "+min+" y "+max+".");return;}
  players[active].scores[i]=value;
  const current=active;
  const everyoneDone=players.every(p=>p.scores.every(v=>v!==null));
@@ -615,11 +704,11 @@ function record(i){
  recordValue(i,Number(field.value));
 }
 function recordRoll(i){
- if(rolls===0||diceValues.some(v=>v===null))return;
+ if(rolls===0||doubleAwaiting||diceValues.some(v=>v===null))return;
  recordValue(i,scoreForCategory(i));
 }
 function correct(i){
- if(rollInProgress||isBot())return;
+ if(rollInProgress||isBot()||doubleBase>0)return;
  if(!confirm("¿Quieres corregir esta categoría?"))return;
  players[active].scores[i]=null;resetTurn();save();render();
 }
