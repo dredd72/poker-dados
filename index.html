@@ -72,6 +72,8 @@ footer{text-align:center;color:#b8c5b9;font-size:12px;padding:15px}
 .die-button.rolling .die-cube{animation:dice-roll .65s ease-in-out}
 @keyframes dice-roll{0%{transform:rotateX(-25deg) rotateY(35deg)}50%{transform:rotateX(150deg) rotateY(220deg) rotateZ(100deg)}100%{transform:rotateX(-25deg) rotateY(395deg)}}
 .dice-roll-button{display:block;width:100%;margin-top:8px;padding:14px;border:1px solid #f0d58b;border-radius:10px;background:linear-gradient(180deg,#d6ad55,#a87925);color:#292013;font: bold 17px Georgia,serif}
+.sound-toggle{display:block;margin:10px auto 0;padding:7px 12px;font-size:12px;background:#0b3929;color:#f4d58b;border:1px solid #b89445;border-radius:20px}
+.sound-toggle[aria-pressed="false"]{color:#d8d1b5;border-color:#56816b}
 .roll-count{text-align:center;color:#f4d58b;font-size:14px;margin:8px 0}
 .turn-note{text-align:center;color:#e8dfc3;font-size:12px;margin:8px 0}
 @media(max-width:370px){.die-button{width:76px}.die-cube{width:62px;height:62px}.die-face{width:62px;height:62px}.die-front{transform:translateZ(31px)}.die-back{transform:rotateY(180deg) translateZ(31px)}.die-right{transform:rotateY(90deg) translateZ(31px)}.die-left{transform:rotateY(-90deg) translateZ(31px)}.die-top{transform:rotateX(90deg) translateZ(31px)}.die-bottom{transform:rotateX(-90deg) translateZ(31px)}}
@@ -103,6 +105,7 @@ footer{text-align:center;color:#b8c5b9;font-size:12px;padding:15px}
 <div class="roll-count" id="rollCount">Tirada 0 de 3</div>
 <div class="turn-note" id="turnNote">Pulsa lanzar para comenzar tu turno.</div>
 <button class="dice-roll-button" id="rollButton" onclick="doDiceRoll()">🎲 LANZAR LOS CINCO DADOS</button>
+<button type="button" class="sound-toggle" id="soundToggle" aria-label="Sonido de dados" aria-pressed="true" onclick="toggleDiceSound()">🔊 SONIDO ACTIVADO</button>
 </div>
 
 <div id="categories"></div>
@@ -128,6 +131,129 @@ let rolls=0;
 let lastRollPlayer=-1;
 let editingNames=false;
 let nameDraft=[];
+
+// Foley original: golpes secos de dados contra el cubilete, seguidos de
+// impactos y rebotes amortiguados sobre el tapete. Sin archivos externos.
+const soundPreferenceKey="pokerDadosCasinoSound";
+let diceSoundEnabled=true;
+try{diceSoundEnabled=localStorage.getItem(soundPreferenceKey)!=="off";}catch(e){}
+const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+let diceAudioContext=null;
+let diceAudioSource=null;
+let diceSoundToken=0;
+function renderSoundToggle(){
+ const button=document.getElementById("soundToggle");
+ button.textContent=diceSoundEnabled?"🔊 SONIDO ACTIVADO":"🔇 SONIDO DESACTIVADO";
+ button.setAttribute("aria-pressed",String(diceSoundEnabled));
+ if(!AudioContextClass){
+  button.disabled=true;button.textContent="SONIDO NO DISPONIBLE";
+  button.setAttribute("aria-pressed","false");
+ }
+}
+function stopDiceSound(){
+ diceSoundToken++;
+ if(diceAudioSource){
+  try{diceAudioSource.stop();}catch(e){}
+  diceAudioSource.disconnect();
+  diceAudioSource=null;
+ }
+}
+function toggleDiceSound(){
+ diceSoundEnabled=!diceSoundEnabled;
+ try{localStorage.setItem(soundPreferenceKey,diceSoundEnabled?"on":"off");}catch(e){}
+ if(!diceSoundEnabled)stopDiceSound();
+ renderSoundToggle();
+}
+function createDiceFoley(count,rate,seed=Date.now()){
+ // Separate sound PRNG: the foley never consumes the game's dice RNG.
+ let state=(seed>>>0)||1;
+ const rand=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};
+ const samples=new Float32Array(Math.ceil(rate*.93));
+ if(count<=0)return samples;
+ const range=(a,b)=>a+(b-a)*rand();
+ function impact(time,level,inside){
+  const pos=Math.floor(time*rate),length=Math.ceil(rate*(inside?.047:.065));
+  const pitch=range(.85,1.15);
+  const modes=inside?[580,1080,2170,3370]:[265,720,1550,2860];
+  const weights=inside?[.20,.31,.22,.11]:[.30,.16,.13,.06];
+  const phases=modes.map(()=>range(0,Math.PI*2));
+  let prev=0,low=0;
+  for(let i=0;i<length&&pos+i<samples.length;i++){
+   const t=i/rate,n=rand()*2-1;
+   low+=.2*(n-low);
+   const click=(n-prev)*.42+low*.26;prev=n;
+   const attack=Math.min(1,t/.0008);
+   let v=click*Math.exp(-t/(inside?.004:.0035))*(inside?.56:.4);
+   for(let j=0;j<modes.length;j++){
+    const decay=(inside?.011:.014)/(1+j*.56);
+    v+=weights[j]*Math.sin(2*Math.PI*modes[j]*pitch*t+phases[j])*Math.exp(-t/decay);
+   }
+   samples[pos+i]+=v*attack*level;
+  }
+ }
+ function swish(time,level){
+  let low=0,prev=0;
+  const pos=Math.floor(time*rate),length=Math.ceil(rate*.115);
+  for(let i=0;i<length&&pos+i<samples.length;i++){
+   const n=rand()*2-1;
+   low+=.15*(n-low);prev+=.045*(low-prev);
+   const envelope=Math.sin(Math.PI*i/length)**2;
+   samples[pos+i]+=(low-prev)*envelope*level;
+  }
+ }
+ const scale=1/Math.sqrt(Math.max(1,count*.59));
+ // Tres movimientos rápidos del cubilete, con choques irregulares.
+ for(const start of [.012,.128,.248]){
+  swish(start,.14);
+  for(let i=0;i<count+1;i++){
+   const t=start+range(.006,.091);
+   impact(t,scale*range(.28,.65),true);
+   if(rand()>.36)impact(t+range(.008,.028),scale*range(.12,.29),true);
+  }
+ }
+ // El cubilete se vuelca y los dados golpean el fieltro, luego rebotan.
+ swish(.36,.20);
+ for(let i=0;i<count;i++){
+  const t=.43+i*.013+range(0,.045);
+  impact(t,scale*range(.70,1.05),false);
+  impact(t+range(.047,.093),scale*range(.25,.50),false);
+  impact(t+range(.12,.18),scale*range(.10,.24),false);
+  if(rand()>.38)impact(t+range(.20,.29),scale*range(.04,.12),false);
+ }
+ // Soft limiting, ensuring a safe level without clipped peaks.
+ let peak=0;
+ for(let i=0;i<samples.length;i++){samples[i]=Math.tanh(samples[i]*1.3);peak=Math.max(peak,Math.abs(samples[i]));}
+ const gain=Math.min(1,.62/(peak||1));
+ for(let i=0;i<samples.length;i++)samples[i]*=gain;
+ return samples;
+}
+function playDiceSound(count){
+ if(!diceSoundEnabled||!AudioContextClass||count<1)return;
+ stopDiceSound();
+ const token=diceSoundToken;
+ try{
+  diceAudioContext=diceAudioContext||new AudioContextClass();
+  const context=diceAudioContext;
+  // Resume directly from the user's tap (required by mobile Chrome).
+  const ready=context.state==="running"?Promise.resolve():context.resume();
+  ready.then(()=>{
+   if(!diceSoundEnabled||token!==diceSoundToken||context.state!=="running")return;
+   const wave=createDiceFoley(count,context.sampleRate);
+   const buffer=context.createBuffer(1,wave.length,context.sampleRate);
+   buffer.getChannelData(0).set(wave);
+   const source=context.createBufferSource();
+   source.buffer=buffer;
+   source.connect(context.destination);
+   diceAudioSource=source;
+   source.onended=()=>{
+    source.disconnect();
+    if(diceAudioSource===source)diceAudioSource=null;
+   };
+   source.start();
+  }).catch(()=>{});
+ }catch(e){/* Audio failure must never interfere with a game. */}
+}
+renderSoundToggle();
 
 function save(){
  localStorage.setItem("pokerDadosCasino",JSON.stringify({players,active}));
@@ -242,12 +368,14 @@ function toggleHold(i){
 function doDiceRoll(){
  if(rolls>=3)return;
  if(players[active].scores.every(v=>v!==null))return;
+ const rolledCount=rolls===0?5:held.filter(v=>!v).length;
  for(let i=0;i<5;i++){
   if(rolls===0||!held[i])diceValues[i]=faces[Math.floor(Math.random()*faces.length)];
  }
  rolls++;
  held=held.map(v=>rolls>=3?true:v);
  renderDice();renderCategories();
+ playDiceSound(rolledCount);
 }
 function scoreForCategory(i){
  if(i===0)return diceValues.filter(v=>v==="A").length;
