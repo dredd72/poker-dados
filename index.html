@@ -46,39 +46,34 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .hidden{display:none}
 footer{text-align:center;color:#b8c5b9;font-size:12px;padding:15px}
 
-/* Dados españoles de aspecto vintage, con seis resultados */
+/* Dados españoles de cubilete: resina color marfil, grabados rojos y negros.
+   Se ve la cara superior del dado real; los cantos sólo aportan volumen. */
 .dice-area{margin:18px 0;padding:16px 9px;background:linear-gradient(145deg,#07502e,#063b24);border:1px solid #b89445;border-radius:14px;box-shadow:inset 0 0 18px rgba(0,0,0,.4)}
 .dice-title{text-align:center;color:#e8c879;font:19px Georgia,serif;margin-bottom:8px}
 .dice-help{text-align:center;color:#e8dfc3;font-size:13px;margin:6px 0 12px}
-.dice-row{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:12px 7px;padding:8px 0 12px}
-.die-button{width:86px;height:104px;padding:0;border:0;background:transparent;perspective:500px;touch-action:manipulation}
-.die-cube{position:relative;width:68px;height:68px;margin:auto;transform-style:preserve-3d;transform:rotateX(-25deg) rotateY(35deg);transition:transform .35s;filter:drop-shadow(3px 5px 3px rgba(0,0,0,.35))}
-.die-face{position:absolute;width:68px;height:68px;border:1px solid #c6b36f;border-radius:10px;background:linear-gradient(145deg,#fff3c4 0%,#e9d99d 58%,#c9b779 100%);box-shadow:inset 2px 2px 5px rgba(255,255,255,.75),inset -3px -3px 6px rgba(90,65,20,.17);display:flex;align-items:center;justify-content:center;backface-visibility:hidden}
-.die-front{transform:translateZ(34px)}
-.die-back{transform:rotateY(180deg) translateZ(34px)}
-.die-right{transform:rotateY(90deg) translateZ(34px)}
-.die-left{transform:rotateY(-90deg) translateZ(34px)}
-.die-top{transform:rotateX(90deg) translateZ(34px)}
-.die-bottom{transform:rotateX(-90deg) translateZ(34px)}
-.die-symbol{font: bold 43px Georgia,"Times New Roman",serif;line-height:1;text-shadow:1px 1px 1px rgba(0,0,0,.12)}
-.die-red{color:#a71919}.die-black{color:#101010}
-.die-pips{width:86%;height:86%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);place-items:center}
-.die-pip{width:10px;height:10px;border-radius:50%;box-shadow:inset 1px 1px 2px rgba(255,255,255,.35),1px 2px 2px rgba(0,0,0,.28)}
-.die-pip.red{background:#a71919}.die-pip.black{background:#101010}
-.die-pips.eight .die-pip:nth-child(5){visibility:hidden}
-.die-pips.seven .die-pip:nth-child(2),.die-pips.seven .die-pip:nth-child(8){visibility:hidden}
-.die-button.held .die-cube{filter:drop-shadow(0 0 8px #f4d36d)}
-.die-button.held:after{content:"RESERVADO";display:block;color:#f4d58b;font-size:9px;margin-top:1px}
+.dice-row{display:grid;grid-template-columns:repeat(5,minmax(0,72px));justify-content:center;align-items:start;gap:6px;padding:8px 0 12px}
+.die-button{width:100%;min-width:0;padding:2px 0 0;border:0;background:transparent;touch-action:manipulation;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px}
+.die-cube{position:relative;display:block;width:100%;aspect-ratio:1;max-width:72px;margin:0 auto 5px;border-radius:15%;background:linear-gradient(135deg,#d9d4c2,#b8b19e);box-shadow:1px 5px 0 #b6b09b,2px 7px 5px rgba(0,0,0,.4);transition:box-shadow .16s;transform:rotate(-2deg)}
+.die-button:nth-child(2n) .die-cube{transform:rotate(2deg)}
+.die-face{position:absolute;inset:0;display:grid;place-items:center;border:1px solid #d5cfbd;border-radius:15%;background:linear-gradient(145deg,#fffefa 0%,#f2eee1 52%,#e0dbca 100%);box-shadow:inset 1px 2px 3px #fff,inset -2px -2px 4px rgba(116,107,86,.19)}
+.die-mark{display:block;width:88%;height:88%;overflow:visible;color:#161714;filter:drop-shadow(0 .7px .25px rgba(255,255,255,.55))}
+.die-mark.red{color:#ac211d}
+.die-mark .engraving{fill:currentColor;stroke:rgba(60,40,25,.22);stroke-width:1}
+.die-mark .letter{fill:none;stroke:currentColor;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
+.die-status{height:12px;line-height:12px;font-size:clamp(7px,1.9vw,9px);font-weight:bold;white-space:nowrap;color:#f4d58b}
+.die-button.held .die-cube{outline:2px solid #f4d36d;outline-offset:2px;box-shadow:1px 5px 0 #b6b09b,0 0 12px #f4d36d}
+.die-button:focus-visible{outline:2px solid #f4d36d;outline-offset:3px}
 .die-button:disabled{opacity:1;cursor:default}
 .die-button.rolling .die-cube{animation:dice-shake .16s ease-in-out infinite alternate}
-@keyframes dice-shake{from{transform:translate(-2px,0) rotateX(-25deg) rotateY(35deg) rotateZ(-4deg)}to{transform:translate(2px,-4px) rotateX(-20deg) rotateY(39deg) rotateZ(4deg)}}
+@keyframes dice-shake{from{transform:translate(-1px,0) rotate(-5deg)}to{transform:translate(1px,-4px) rotate(5deg)}}
 @media(prefers-reduced-motion:reduce){.die-button.rolling .die-cube{animation:none}}
+.symbol .mini-die{display:grid;place-items:center;width:34px;height:34px;margin:auto;border:1px solid #d5cfbd;border-radius:6px;background:linear-gradient(145deg,#fffefa,#e0dbca);box-shadow:0 2px 0 #b6b09b,0 3px 4px #0005}
 .dice-roll-button{display:block;width:100%;margin-top:8px;padding:14px;border:1px solid #f0d58b;border-radius:10px;background:linear-gradient(180deg,#d6ad55,#a87925);color:#292013;font: bold 17px Georgia,serif}
 .sound-toggle{display:block;margin:10px auto 0;padding:7px 12px;font-size:12px;background:#0b3929;color:#f4d58b;border:1px solid #b89445;border-radius:20px}
 .sound-toggle[aria-pressed="false"]{color:#d8d1b5;border-color:#56816b}
 .roll-count{text-align:center;color:#f4d58b;font-size:14px;margin:8px 0}
 .turn-note{text-align:center;color:#e8dfc3;font-size:12px;margin:8px 0}
-@media(max-width:370px){.die-button{width:76px}.die-cube{width:62px;height:62px}.die-face{width:62px;height:62px}.die-front{transform:translateZ(31px)}.die-back{transform:rotateY(180deg) translateZ(31px)}.die-right{transform:rotateY(90deg) translateZ(31px)}.die-left{transform:rotateY(-90deg) translateZ(31px)}.die-top{transform:rotateX(90deg) translateZ(31px)}.die-bottom{transform:rotateX(-90deg) translateZ(31px)}}
+@media(max-width:370px){.dice-row{gap:4px}.die-status{font-size:7px}}
 </style>
 </head>
 <body>
@@ -342,27 +337,29 @@ function selectPlayer(i){
 function resetTurn(){
  diceValues=[null,null,null,null,null];held=[false,false,false,false,false];rolls=0;lastRollPlayer=active;
 }
-function pipFace(count,color){
- let cls=count===8?"eight":count===7?"seven":"";
- let cells="";
- for(let i=0;i<9;i++)cells+=`<span class="die-pip ${color}"></span>`;
- return `<div class="die-pips ${cls}">${cells}</div>`;
-}
+// Geometría vectorial propia basada en los dados clásicos de cubilete:
+ // As (punto grande), K roja, Q y J negras, ocho puntos rojos y siete negros.
+ // Los identificadores internos ("9"/"8") se conservan para partidas guardadas.
 function faceContent(value){
- const red=["A","K","9"].includes(value);
- if(value==="9")return pipFace(8,"red");
- if(value==="8")return pipFace(7,"black");
- return `<span class="die-symbol ${red?"die-red":"die-black"}">${value}</span>`;
+ const red=value==="A"||value==="K"||value==="9";
+ let marks="";
+ if(value==="A"){
+  marks='<circle class="engraving" cx="50" cy="50" r="17"/>';
+ }else if(value==="9"||value==="8"){
+  const rows=value==="9"?[[24,50,76],[37,63],[24,50,76]]:[[24,50,76],[50],[24,50,76]];
+  marks=rows.flatMap((xs,row)=>xs.map(x=>`<circle class="engraving" cx="${x}" cy="${24+26*row}" r="8.7"/>`)).join("");
+ }else if(value==="K"){
+  marks='<path class="letter" d="M29 24V76 M21 24H38 M21 76H39 M70 24L30 53 M47 41L72 76 M62 24H78 M64 76H80"/>';
+ }else if(value==="Q"){
+  marks='<path class="letter" d="M50 22C29 22 23 32 23 49V56C23 72 33 78 49 78C65 78 77 69 77 52V46C77 30 67 22 50 22Z M51 63L77 83"/>';
+ }else if(value==="J"){
+  marks='<path class="letter" d="M45 23H75 M64 23V59C64 74 55 79 44 79C32 79 24 72 24 62"/>';
+ }
+ return `<svg class="die-mark ${red?"red":"black"}" viewBox="0 0 100 100" aria-hidden="true" focusable="false">${marks}</svg>`;
 }
 function renderDie(value,index){
  const shown=value||"A";
- const top=`<div class="die-face die-top">${faceContent(shown)}</div>`;
- const front=`<div class="die-face die-front">${faceContent(shown)}</div>`;
- const right=`<div class="die-face die-right">${pipFace(7,"black")}</div>`;
- const left=`<div class="die-face die-left"><span class="die-symbol die-black">Q</span></div>`;
- const back=`<div class="die-face die-back"><span class="die-symbol die-red">K</span></div>`;
- const bottom=`<div class="die-face die-bottom"><span class="die-symbol die-black">J</span></div>`;
- return `<button class="die-button ${held[index]?"held":""} ${rollInProgress&&!held[index]?"rolling":""}" ${rollInProgress?"disabled":""} onclick="toggleHold(${index})" aria-label="Dado ${index+1}, resultado ${shown}, ${held[index]?"reservado":"libre"}"><span class="die-cube">${top}${front}${right}${left}${back}${bottom}</span></button>`;
+ return `<button class="die-button ${held[index]?"held":""} ${rollInProgress&&!held[index]?"rolling":""}" ${rollInProgress?"disabled":""} onclick="toggleHold(${index})" aria-label="Dado ${index+1}, resultado ${shown}, ${held[index]?"reservado":"libre"}" aria-pressed="${held[index]}"><span class="die-cube"><span class="die-face die-front">${faceContent(shown)}</span></span><span class="die-status" aria-hidden="true">${held[index]?"RESERVADO":""}</span></button>`;
 }
 function renderDice(){
  document.getElementById("diceRow").innerHTML=diceValues.map((v,i)=>renderDie(v,i)).join("");
@@ -410,7 +407,7 @@ function renderCategories(){
   const value=p.scores[i],used=value!==null;
   const canUse=rolls>0&&!used&&diceValues.every(v=>v!==null);
   const suggested=canUse?scoreForCategory(i):0;
-  return `<div class="category"><div class="symbol">${c.name}</div><div class="category-info"><div><b>${c.name}</b> <small>· ${c.points} puntos por dado</small></div><div class="controls">
+  return `<div class="category"><div class="symbol"><span class="mini-die">${faceContent(c.name)}</span></div><div class="category-info"><div><b>${c.name}</b> <small>· ${c.points} puntos por dado</small></div><div class="controls">
   <button class="dark" onclick="changeDice(${i},-1)" ${used?"disabled":""}>−</button>
   <input id="dice${i}" type="number" min="0" max="5" value="${used?value:0}" ${used?"disabled":""}>
   <button class="dark" onclick="changeDice(${i},1)" ${used?"disabled":""}>+</button>
