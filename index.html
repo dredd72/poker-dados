@@ -88,6 +88,7 @@ footer{text-align:center;color:#b8c5b9;font-size:12px;padding:15px}
 </select>
 <div id="nameFields" style="margin-top:12px"></div>
 <button class="gold" id="startButton" style="width:100%;margin-top:12px" onclick="startGame()">COMENZAR PARTIDA</button>
+<button class="dark hidden" id="cancelPlayersButton" style="width:100%;margin-top:9px" onclick="cancelEditPlayers()">CANCELAR</button>
 </section>
 
 <section id="game" class="hidden">
@@ -126,6 +127,7 @@ let held=[false,false,false,false,false];
 let rolls=0;
 let lastRollPlayer=-1;
 let editingNames=false;
+let nameDraft=[];
 
 function save(){
  localStorage.setItem("pokerDadosCasino",JSON.stringify({players,active}));
@@ -147,25 +149,39 @@ function load(){
 function escapeHTML(s){
  return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
+function rememberNameFields(){
+ document.querySelectorAll("#nameFields input").forEach((field,i)=>{nameDraft[i]=field.value;});
+}
 function makeNameFields(){
  const count=Number(document.getElementById("playerCount").value);
  const area=document.getElementById("nameFields");area.innerHTML="";
  for(let i=0;i<count;i++){
-  const old=players[i]?.name||"";
+  const old=nameDraft[i]??players[i]?.name??"";
   area.innerHTML+=`<div style="margin-top:9px"><label for="name${i}">Jugador ${i+1}</label><input id="name${i}" maxlength="20" placeholder="Nombre del jugador ${i+1}" value="${escapeHTML(old)}"></div>`;
  }
 }
-document.getElementById("playerCount").addEventListener("change",makeNameFields);
-function startGame(){
+document.getElementById("playerCount").addEventListener("change",()=>{
+ rememberNameFields();makeNameFields();
+});
+function collectPlayerNames(){
  const count=Number(document.getElementById("playerCount").value);
- players=[];
- for(let i=0;i<count;i++){
-  const name=document.getElementById("name"+i).value.trim();
-  players.push({name:name||"Jugador "+(i+1),scores:[null,null,null,null,null,null]});
- }
- active=0;resetTurn();
+ if(!Number.isInteger(count)||count<2||count>6){alert("Selecciona entre 2 y 6 jugadores.");return null;}
+ const fields=Array.from({length:count},(_,i)=>document.getElementById("name"+i));
+ if(fields.some(field=>!field)){alert("No se pudieron leer todos los nombres. Vuelve a elegir el número de jugadores.");return null;}
+ return fields.map((field,i)=>field.value.trim()||"Jugador "+(i+1));
+}
+function emptyPlayer(name){return {name,scores:Array(6).fill(null)};}
+function closePlayerSetup(){
+ editingNames=false;nameDraft=[];
  document.getElementById("setup").classList.add("hidden");
  document.getElementById("game").classList.remove("hidden");
+ const button=document.getElementById("startButton");button.textContent="COMENZAR PARTIDA";button.onclick=startGame;
+ document.getElementById("cancelPlayersButton").classList.add("hidden");
+}
+function startGame(){
+ const names=collectPlayerNames();if(!names)return;
+ players=names.map(emptyPlayer);
+ active=0;resetTurn();closePlayerSetup();
  save();render();
 }
 function total(player){return player.scores.reduce((sum,n,i)=>sum+(n===null?0:n*categories[i].points),0);}
@@ -290,18 +306,31 @@ function renderRanking(){
  document.getElementById("ranking").innerHTML=sorted.map((p,i)=>`<div class="ranking-row"><span>${i+1}. ${escapeHTML(p.name)}</span><b>${p.score} puntos</b></div>`).join("");
 }
 function editPlayers(){
- if(!confirm("¿Quieres modificar los nombres de los jugadores?"))return;
+ if(!confirm("¿Quieres modificar el número o los nombres de los jugadores?"))return;
+ editingNames=true;nameDraft=players.map(p=>p.name);
  document.getElementById("playerCount").value=players.length;makeNameFields();
- players.forEach((p,i)=>{document.getElementById("name"+i).value=p.name;});
  document.getElementById("game").classList.add("hidden");
  document.getElementById("setup").classList.remove("hidden");
  const button=document.getElementById("startButton");button.textContent="GUARDAR NOMBRES";button.onclick=updateNames;
+ document.getElementById("cancelPlayersButton").classList.remove("hidden");
+}
+function cancelEditPlayers(){
+ if(!editingNames)return;
+ closePlayerSetup();render();
 }
 function updateNames(){
- players.forEach((p,i)=>{const name=document.getElementById("name"+i).value.trim();p.name=name||"Jugador "+(i+1);});
- document.getElementById("setup").classList.add("hidden");document.getElementById("game").classList.remove("hidden");
- const button=document.getElementById("startButton");button.textContent="COMENZAR PARTIDA";button.onclick=startGame;
- save();render();
+ if(!editingNames)return;
+ const names=collectPlayerNames();if(!names)return;
+ const count=names.length;
+ if(count<players.length){
+  const removed=players.slice(count).map(p=>p.name).join(", ");
+  if(!confirm("Se quitarán los siguientes jugadores y sus puntuaciones: "+removed+". ¿Continuar?"))return;
+ }
+ const previousActive=active;
+ players=names.map((name,i)=>players[i]?{...players[i],name}:emptyPlayer(name));
+ active=Math.max(0,Math.min(previousActive,count-1));
+ if(active!==previousActive)resetTurn();
+ closePlayerSetup();save();render();
 }
 function newGame(){
  if(!confirm("¿Empezar una nueva partida? Se borrarán todas las puntuaciones."))return;

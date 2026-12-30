@@ -1,5 +1,5 @@
 
-const CACHE = "poker-dados-v3";
+const CACHE = "poker-dados-v4";
 
 const FILES = [
   "./",
@@ -11,7 +11,7 @@ const FILES = [
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE).then(cache =>
-      cache.addAll(FILES)
+      cache.addAll(FILES.map(file => new Request(file, {cache: "reload"})))
     )
   );
   self.skipWaiting();
@@ -22,7 +22,7 @@ self.addEventListener("activate", event => {
     caches.keys().then(keys =>
       Promise.all(
         keys
-          .filter(key => key !== CACHE)
+          .filter(key => key.startsWith("poker-dados-") && key !== CACHE)
           .map(key => caches.delete(key))
       )
     ).then(() => self.clients.claim())
