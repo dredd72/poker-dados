@@ -1,9 +1,13 @@
 
-const CACHE = "poker-dados-v10";
+const CACHE = "poker-dados-v11";
 
 const FILES = [
   "./",
   "./index.html",
+  "./5000.html",
+  "./dice-engine.js",
+  "./dice-style.css",
+  "./5000.js",
   "./manifest.json",
   "./icon.svg",
   "./audio/roll-one.mp3",
@@ -36,22 +40,32 @@ self.addEventListener("activate", event => {
   );
 });
 
+// Ambas páginas tienen copia offline. No esperar indefinidamente una conexión
+// caída: tras unos segundos se devuelve la versión local del modo solicitado.
+async function navigationResponse(request){
+  const cache=await caches.open(CACHE);
+  const fallback=await cache.match(request,{ignoreSearch:true}) ||
+    await cache.match(new URL(request.url).pathname.endsWith("/5000.html")?"./5000.html":"./index.html");
+  if(fallback&&self.navigator.onLine===false)return fallback;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),3500);
+  try{
+    const response=await fetch(request,{signal:controller.signal});
+    return response.ok||!fallback?response:fallback;
+  }catch(error){
+    if(fallback)return fallback;
+    throw error;
+  }finally{clearTimeout(timer);}
+}
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
-
   if (event.request.mode === "navigate") {
-    event.respondWith(
-      fetch(event.request).catch(() =>
-        caches.match("./index.html")
-      )
-    );
+    event.respondWith(navigationResponse(event.request));
     return;
   }
-
   event.respondWith(
     caches.match(event.request).then(cached =>
       cached || fetch(event.request)
     )
   );
 });
-

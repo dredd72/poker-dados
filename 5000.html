@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#104b36">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="manifest" href="./manifest.json">
+<link rel="stylesheet" href="./dice-style.css">
+<title>El 5000 · Casino Edition</title>
+</head>
+<body>
+<div class="app">
+<header><h1>🎲 EL 5000</h1><p>CASINO EDITION · ARRIESGA O PLÁNTATE</p></header>
+<nav class="mode-nav" aria-label="Modo de juego">
+ <a class="mode-tab" href="./index.html">♠ PÓKER DE DADOS</a>
+ <a class="mode-tab active" href="./5000.html" aria-current="page">🎲 EL 5000</a>
+</nav>
+<section class="panel" id="setup">
+<label for="playerCount">Número de jugadores</label>
+<select id="playerCount"><option value="2">2 jugadores</option><option value="3">3 jugadores</option><option value="4" selected>4 jugadores</option><option value="5">5 jugadores</option><option value="6">6 jugadores</option></select>
+<div style="font-size:13px;color:#e8dfc3;margin-top:8px">Juega con amigos o combina humanos y rivales CPU.</div>
+<div id="nameFields" style="margin-top:12px"></div>
+<button class="gold" id="startButton" style="width:100%;margin-top:12px" onclick="startGame()">COMENZAR PARTIDA</button>
+<button class="dark hidden" id="cancelPlayersButton" style="width:100%;margin-top:9px" onclick="cancelEditPlayers()">CANCELAR</button>
+</section>
+<section id="game" class="hidden">
+<div class="players" id="playerTabs"></div>
+<div class="win-banner hidden" id="winBanner" role="status"></div>
+<div class="panel">
+<div class="score"><div id="currentName">JUGADOR 1</div><strong id="currentScore">0</strong><div>PUNTOS TOTALES · META 5.000</div></div>
+<div class="score-5000">
+ <div>ACUMULADO DEL TURNO<strong id="turnPoints">0</strong></div>
+ <div>SI TE PLANTAS<strong id="potentialScore">0</strong></div>
+</div>
+<div id="diceGame" class="dice-area">
+ <div class="dice-title">♠ MESA DE DADOS ♠</div>
+ <div class="dice-help" id="diceHelp">Los dados que puntúan se reservan automáticamente.</div>
+ <div class="dice-row" id="diceRow"></div>
+ <div class="roll-count" id="rollCount">Tirada 0 · sin límite</div>
+ <div class="last-roll" id="lastRoll" role="status">Pulsa lanzar para empezar.</div>
+ <div class="double-info hidden" id="doubleInfo" role="status"></div>
+ <div class="bot-message hidden" id="botMessage" role="status"></div>
+ <div class="turn-note" id="turnNote"></div>
+ <button class="dice-roll-button" id="rollButton" onclick="handleRoll()">🎲 LANZAR LOS CINCO DADOS</button>
+ <button class="plant-button" id="plantButton" onclick="bankTurn()">PLANTARSE (MÍN. 300 PUNTOS)</button>
+ <button type="button" class="sound-toggle" id="soundToggle" aria-label="Sonido de dados" aria-pressed="true" onclick="toggleDiceSound()">🔊 SONIDO ACTIVADO</button>
+</div>
+</div>
+<div class="panel"><h3 style="color:#f4d58b;margin-top:0">CLASIFICACIÓN</h3><div id="ranking"></div></div>
+<div class="actions"><button class="dark" onclick="editPlayers()">JUGADORES</button><button class="danger" onclick="newGame()">NUEVA PARTIDA</button></div>
+</section>
+<div class="panel rules-5000">
+<details id="rules"><summary>REGLAS Y PUNTUACIONES DEL 5000</summary>
+<p>Los ases y reyes puntúan individualmente. Las demás figuras necesitan al menos un trío en una misma tirada. Los ases no son comodines.</p>
+<table><thead><tr><th>Figura</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tbody id="scoreTable"></tbody></table>
+<p>Se retienen todos los dados que suman o restan. Solo se relanzan los libres. Si los cinco puntúan, te doblas y vuelves a lanzar los cinco sin perder lo acumulado.</p>
+<p>No hay límite de tiradas. Una tirada sin ningún dado puntuable hace perder todo el acumulado del turno. Puedes plantarte con un acumulado de 300 puntos o más. Gana quien alcanza o supera 5.000.</p>
+</details>
+</div>
+<footer>EL 5000 · CASINO EDITION</footer>
+</div>
+<script src="./dice-engine.js"></script>
+<script src="./5000.js"></script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.error));}</script>
+</body>
+</html>

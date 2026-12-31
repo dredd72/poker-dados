@@ -1,0 +1,107 @@
+*{box-sizing:border-box}
+body{margin:0;background:#092d21;color:#f8edcf;font-family:Arial,sans-serif;padding:14px}
+.app{max-width:520px;margin:auto}
+header{text-align:center;padding:20px 10px;border:2px solid #c6a45a;border-radius:18px;background:linear-gradient(145deg,#176044,#0c3929);margin-bottom:16px}
+h1{color:#f4d58b;margin:0;font-size:27px}
+header p{margin:8px 0 0;color:#e5d6aa}
+.panel{background:#15543d;border:1px solid #b99850;border-radius:15px;padding:14px;margin-bottom:14px}
+label{display:block;margin-bottom:7px;color:#f4d58b}
+input,select{width:100%;padding:13px;border-radius:9px;border:1px solid #c5a45e;font-size:17px;background:#fff;color:#183d2d}
+button{border:0;border-radius:10px;padding:13px;font-size:15px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.gold{background:#d8b665;color:#173b2c}
+.dark{background:#28684e;color:white;border:1px solid #d2b05e}
+.danger{background:#8c302c;color:white}
+.players{display:flex;gap:7px;overflow-x:auto;margin-bottom:14px}
+.player-tab{flex:1;min-width:65px;background:#205b43;color:#fff;border:1px solid #bd9d59}
+.player-tab.active{background:#d8b665;color:#173b2c}
+.player-tab:disabled{opacity:.82}
+.player-control{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:8px;align-items:end;margin-top:8px}
+.player-control label{font-size:13px;margin:0 0 5px}
+.player-control input,.player-control select{min-width:0;padding:11px 8px;font-size:14px}
+.player-control select{font-size:13px}
+@media(max-width:370px){.player-control{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.bot-chip{font-size:11px;color:#f5d58b;background:#154632;border:1px solid #b89445;border-radius:20px;padding:2px 6px;white-space:nowrap;display:inline-block}
+.bot-message{font-size:13px;text-align:center;color:#f5d58b;margin:10px 0;min-height:18px}
+.bot-message.hidden{display:none}
+.double-info{margin:9px 0;padding:8px 10px;text-align:center;border:1px solid #d5b86b;border-radius:9px;color:#ffe4a0;background:#19472b;font-size:13px;font-weight:bold}
+.double-info.hidden,.double-options.hidden{display:none}
+.double-options{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:9px 0}
+.double-options button{padding:9px 12px;background:#d8b665;color:#173b2c;font-size:13px}
+.category.double-target{border:1px solid #d8b665;border-radius:9px;background:#194b35;padding:9px 5px}
+.category.double-locked{opacity:.68}
+.controls input{min-width:58px}
+.bot-ranking{display:block;color:#dfcc98;font-size:11px;margin-top:3px}
+#diceGame[data-bot="true"] .dice-help{color:#f5d58b}
+#diceGame[data-bot="true"] #rollButton:disabled{opacity:.8}
+.score{text-align:center;padding:12px;background:#0b3929;border-radius:12px;margin-bottom:14px}
+.score strong{font-size:38px;color:#f5d58b}
+.category{display:grid;grid-template-columns:42px 1fr;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid #56816b}
+.symbol{font-size:27px;font-weight:bold;text-align:center;color:#f4d58b}
+.category-info{min-width:0}
+.category-info small{color:#d8d1b5}
+.controls{display:flex;align-items:center;gap:7px;margin-top:8px;flex-wrap:wrap}
+.controls button{padding:9px 11px}
+.controls input{width:58px;text-align:center;padding:8px}
+.status{font-size:12px;margin-top:6px;color:#f4d58b}
+.total{display:flex;justify-content:space-between;align-items:center;font-size:18px;padding:13px 0}
+.total strong{font-size:27px;color:#f5d58b}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.actions button{width:100%}
+.ranking-row{display:flex;justify-content:space-between;padding:10px;border-bottom:1px solid #56816b}
+.hidden{display:none}
+footer{text-align:center;color:#b8c5b9;font-size:12px;padding:15px}
+
+/* Dados españoles de cubilete: resina color marfil, grabados rojos y negros.
+   Se ve la cara superior del dado real; los cantos sólo aportan volumen. */
+.dice-area{margin:18px 0;padding:16px 9px;background:linear-gradient(145deg,#07502e,#063b24);border:1px solid #b89445;border-radius:14px;box-shadow:inset 0 0 18px rgba(0,0,0,.4)}
+.dice-title{text-align:center;color:#e8c879;font:19px Georgia,serif;margin-bottom:8px}
+.dice-help{text-align:center;color:#e8dfc3;font-size:13px;margin:6px 0 12px}
+.dice-row{display:grid;grid-template-columns:repeat(5,minmax(0,72px));justify-content:center;align-items:start;gap:6px;padding:8px 0 12px}
+.die-button{width:100%;min-width:0;padding:2px 0 0;border:0;background:transparent;touch-action:manipulation;position:relative;display:flex;flex-direction:column;align-items:center;gap:6px}
+.die-cube{position:relative;display:block;width:100%;aspect-ratio:1;max-width:72px;margin:0 auto 5px;border-radius:15%;background:linear-gradient(135deg,#d9d4c2,#b8b19e);box-shadow:1px 5px 0 #b6b09b,2px 7px 5px rgba(0,0,0,.4);transition:box-shadow .16s;transform:rotate(-2deg)}
+.die-button:nth-child(2n) .die-cube{transform:rotate(2deg)}
+.die-face{position:absolute;inset:0;display:grid;place-items:center;border:1px solid #d5cfbd;border-radius:15%;background:linear-gradient(145deg,#fffefa 0%,#f2eee1 52%,#e0dbca 100%);box-shadow:inset 1px 2px 3px #fff,inset -2px -2px 4px rgba(116,107,86,.19)}
+.die-mark{display:block;width:88%;height:88%;overflow:visible;color:#161714;filter:drop-shadow(0 .7px .25px rgba(255,255,255,.55))}
+.die-mark.red{color:#ac211d}
+.die-mark .engraving{fill:currentColor;stroke:rgba(60,40,25,.22);stroke-width:1}
+.die-mark .letter{fill:none;stroke:currentColor;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}
+.die-status{height:12px;line-height:12px;font-size:clamp(7px,1.9vw,9px);font-weight:bold;white-space:nowrap;color:#f4d58b}
+.die-button.held .die-cube{outline:2px solid #f4d36d;outline-offset:2px;box-shadow:1px 5px 0 #b6b09b,0 0 12px #f4d36d}
+.die-button:focus-visible{outline:2px solid #f4d36d;outline-offset:3px}
+.die-button:disabled{opacity:1;cursor:default}
+.die-button.rolling .die-cube{animation:dice-shake .16s ease-in-out infinite alternate}
+@keyframes dice-shake{from{transform:translate(-1px,0) rotate(-5deg)}to{transform:translate(1px,-4px) rotate(5deg)}}
+@media(prefers-reduced-motion:reduce){.die-button.rolling .die-cube{animation:none}}
+.symbol .mini-die{display:grid;place-items:center;width:34px;height:34px;margin:auto;border:1px solid #d5cfbd;border-radius:6px;background:linear-gradient(145deg,#fffefa,#e0dbca);box-shadow:0 2px 0 #b6b09b,0 3px 4px #0005}
+.dice-roll-button{display:block;width:100%;margin-top:8px;padding:14px;border:1px solid #f0d58b;border-radius:10px;background:linear-gradient(180deg,#d6ad55,#a87925);color:#292013;font: bold 17px Georgia,serif}
+.sound-toggle{display:block;margin:10px auto 0;padding:7px 12px;font-size:12px;background:#0b3929;color:#f4d58b;border:1px solid #b89445;border-radius:20px}
+.sound-toggle[aria-pressed="false"]{color:#d8d1b5;border-color:#56816b}
+.roll-count{text-align:center;color:#f4d58b;font-size:14px;margin:8px 0}
+.turn-note{text-align:center;color:#e8dfc3;font-size:12px;margin:8px 0}
+@media(max-width:370px){.dice-row{gap:4px}.die-status{font-size:7px}}
+
+/* Selector común de juegos y marcadores. */
+.mode-nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 15px}
+.mode-tab{display:block;text-align:center;padding:11px 6px;border-radius:10px;border:1px solid #c5a45e;background:#174934;color:#f5dc9a;font:bold 14px Arial,sans-serif;text-decoration:none}
+.mode-tab.active{background:#d8b665;color:#173b2c}
+.mode-tab:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.score-5000{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:13px 0}
+.score-5000>div{background:#0b3929;border:1px solid #56816b;border-radius:10px;text-align:center;padding:10px 4px;color:#e8dfc3;font-size:12px}
+.score-5000 strong{display:block;color:#f5d58b;font-size:29px;font-variant-numeric:tabular-nums;margin:4px 0}
+.score-5000 .negative{color:#ffb4a9}
+.last-roll{border-radius:8px;background:#0b3929;padding:9px 8px;margin:10px 0;text-align:center;font-size:13px;line-height:1.55;min-height:44px}
+.last-roll strong{display:block;color:#f4d58b;font-size:16px}
+.last-roll.negative strong,.last-roll.bust strong{color:#ffb4a9}
+.die-button.penalty .die-cube{outline-color:#ff8c82;box-shadow:1px 5px 0 #b6b09b,0 0 12px #fa7367}
+.die-button.penalty .die-status{color:#ffb4a9}
+.plant-button{width:100%;margin-top:9px;border:1px solid #d5bd79;color:#f5dc9a;background:#266747;padding:14px}
+.win-banner{border:2px solid #d8b665;background:#193f2e;border-radius:12px;padding:12px;text-align:center;color:#ffe4a0;font-weight:bold;margin:0 0 12px}
+.win-banner.hidden{display:none}
+.rules-5000{margin-top:14px;color:#e8dfc3;font-size:13px;line-height:1.55}
+.rules-5000 summary{color:#f4d58b;font-weight:bold;cursor:pointer}
+.rules-5000 table{width:100%;border-collapse:collapse;font-size:12px;margin:9px 0;text-align:center}
+.rules-5000 th,.rules-5000 td{border-bottom:1px solid #56816b;padding:5px 2px}
+.rules-5000 th:first-child,.rules-5000 td:first-child{text-align:left}
+.rules-5000 td:first-child .mini-die{width:24px;height:24px;margin:0 4px 0 0;vertical-align:middle;display:inline-grid}
+.ranking-active{color:#f4d58b;font-weight:bold}
