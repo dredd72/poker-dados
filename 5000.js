@@ -8,7 +8,7 @@ let editing=false,nameDraft=[],controlDraft=[],rollInProgress=false;
 let botRun=null,botEpoch=0,botMessage="";
 const $=id=>document.getElementById(id);
 const botPause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-function freshTurn(){return {values:Array(5).fill(null),held:Array(5).fill(false),penalty:Array(5).fill(false),points:0,rolls:0,doubles:0,busted:false,lastDelta:0,lastItems:[],lost:0};}
+function freshTurn(){return {values:Array(5).fill(null),held:Array(5).fill(false),penalty:Array(5).fill(false),points:0,rolls:0,doubles:0,busted:false,lastDelta:0,lastItems:[],lost:0,bustPenalty:0};}
 function escapeHTML(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function controlOf(p){return p&&["easy","normal","hard"].includes(p.control)?p.control:"human";}
 function isBot(p=players[active]){return !!p&&controlOf(p)!=="human";}
@@ -39,7 +39,7 @@ function load(){
  try{
   const data=JSON.parse(localStorage.getItem(storageKey));
   if(!data||!Array.isArray(data.players)||data.players.length<2||data.players.length>6)return false;
-  players=data.players.map(p=>({name:String(p.name||"Jugador"),control:controlOf(p),score:Number.isSafeInteger(p.score)&&p.score>=0?p.score:0}));
+  players=data.players.map(p=>({name:String(p.name||"Jugador"),control:controlOf(p),score:Number.isSafeInteger(p.score)?p.score:0}));
   if(!players.some(p=>!isBot(p)))players[0].control="human";
   active=Math.max(0,Math.min(Number.isInteger(data.active)?data.active:0,players.length-1));
   winner=Number.isInteger(data.winner)&&players[data.winner]?.score>=goal?data.winner:null;
@@ -126,15 +126,15 @@ function render(){
  const p=players[active],bot=isBot(),blocked=rollInProgress||bot||winner!==null;
  $("playerTabs").innerHTML=players.map((x,i)=>`<button class="player-tab ${i===active?"active":""}" disabled>${isBot(x)?"🤖 ":""}${escapeHTML(x.name)}</button>`).join("");
  $("currentName").textContent=p.name+(bot?" · 🤖 "+controlLabels[controlOf(p)]:"");
- $("currentScore").textContent=format(p.score);
+ $("currentScore").textContent=format(p.score);$("currentScore").classList.toggle("negative",p.score<0);
  $("turnPoints").textContent=format(turn.points);$("turnPoints").classList.toggle("negative",turn.points<0);
  $("potentialScore").textContent=format(p.score+turn.points);$("potentialScore").classList.toggle("negative",p.score+turn.points<0);
  $("diceGame").dataset.bot=String(bot);
  $("diceGame").setAttribute("aria-busy",String(rollInProgress));
  $("diceRow").innerHTML=turn.values.map((v,i)=>renderSharedDie(v,i,{held:turn.held[i],penalty:turn.penalty[i],rolling:rollInProgress&&!turn.held[i],disabled:true})).join("");
  $("rollCount").textContent=`Tirada ${turn.rolls+(rollInProgress?1:0)} · sin límite`+(rollInProgress?" · lanzando…":"");
- const last=$("lastRoll");last.classList.toggle("negative",turn.lastDelta<0);last.classList.toggle("bust",turn.busted);
- last.innerHTML=turn.busted?`<strong>¡TIRADA SIN PUNTOS!</strong>El acumulado del turno (${signed(turn.lost)}) se pierde.`:turn.lastItems.length?`<strong>Última tirada: ${signed(turn.lastDelta)} puntos</strong>`+turn.lastItems.map(g=>`${g.count} ${labels[g.face]}: ${signed(g.points)}`).join(" · "):"Pulsa lanzar para empezar.";
+ const last=$("lastRoll");last.classList.toggle("negative",turn.lastDelta<0||turn.bustPenalty<0);last.classList.toggle("bust",turn.busted);
+ last.innerHTML=turn.busted?`<strong>¡TIRADA SIN PUNTOS!</strong>${turn.bustPenalty<0?`Se descuentan ${format(-turn.bustPenalty)} puntos de tu marcador (saldo neto: ${signed(turn.bustPenalty)}).`:turn.lost>0?`Pierdes los ${format(turn.lost)} puntos acumulados del turno.`:"No se suman puntos."}`:turn.lastItems.length?`<strong>Última tirada: ${signed(turn.lastDelta)} puntos</strong>`+turn.lastItems.map(g=>`${g.count} ${labels[g.face]}: ${signed(g.points)}`).join(" · "):"Pulsa lanzar para empezar.";
  const hot=turn.rolls>0&&!turn.busted&&turn.held.every(Boolean);
  $("doubleInfo").textContent=hot?"¡Puedes doblarte! Vuelve a lanzar los cinco dados.":turn.doubles?`DOBLADO × ${turn.doubles} · Acumulas ${format(turn.points)} puntos.`:"";
  $("doubleInfo").classList.toggle("hidden",!$("doubleInfo").textContent);
@@ -161,7 +161,11 @@ async function doDiceRoll(fromBot=false){
   rollDiceValues(turn.values,indices);
   const result=score5000(indices.map(i=>turn.values[i]));
   turn.rolls++;turn.lastDelta=result.points;turn.lastItems=result.groups;
-  if(result.bust){turn.lost=turn.points;turn.points=0;turn.busted=true;}
+  if(result.bust){
+   turn.lost=turn.points;turn.bustPenalty=Math.min(0,turn.points);
+   players[active].score+=turn.bustPenalty;
+   turn.points=0;turn.busted=true;
+  }
   else{
    turn.points+=result.points;
    for(const i of result.indices)turn.held[indices[i]]=true;
@@ -211,11 +215,11 @@ function hardBotRoll(points,free,needed){
   const key=p+":"+n+":"+depth;
   if(memo.has(key))return memo.get(key);
   const stop=stopValue(p);
-  if(depth===0)return stop;
-  const roll=outcomes[n].reduce((s,o)=>s+o.p*(o.bust?0:best(p+o.delta,o.free,depth-1)),0);
-  const val=Math.max(stop,roll);memo.set(key,val);return val;
+  if(depth===0)return p>=minBank?stop:Math.min(0,p);
+  const roll=outcomes[n].reduce((s,o)=>s+o.p*(o.bust?Math.min(0,p):best(p+o.delta,o.free,depth-1)),0);
+  const val=p>=minBank?Math.max(stop,roll):roll;memo.set(key,val);return val;
  }
- const roll=outcomes[free].reduce((s,o)=>s+o.p*(o.bust?0:best(points+o.delta,o.free,3)),0);
+ const roll=outcomes[free].reduce((s,o)=>s+o.p*(o.bust?Math.min(0,points):best(points+o.delta,o.free,3)),0);
  return roll>stopValue(points)+5;
 }
 function botShouldBank(level){
@@ -240,7 +244,7 @@ async function playBotTurn(run){
    await botPause(650);
    if(!botValid(run))return;
    const p=players[active];
-   if(turn.busted){botMessage=p.name+" pierde el acumulado de su turno.";render();await botPause(1000);if(botValid(run))nextTurn(true);return;}
+   if(turn.busted){botMessage=p.name+(turn.bustPenalty<0?" pierde "+format(-turn.bustPenalty)+" puntos de su marcador.":" pierde el acumulado de su turno.");render();await botPause(1000);if(botValid(run))nextTurn(true);return;}
    if(botShouldBank(controlOf(p))){botMessage=p.name+" se planta con "+format(turn.points)+" puntos.";render();await botPause(1000);if(botValid(run))bankTurn(true);return;}
    botMessage=p.name+(turn.held.every(Boolean)?" se dobla y lanza los cinco dados.":" lanza "+freeCount()+" dado"+(freeCount()===1?"":"s")+".");render();
    await doDiceRoll(true);
