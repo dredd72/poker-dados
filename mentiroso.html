@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#104b36"><meta name="mobile-web-app-capable" content="yes"><link rel="icon" href="./icon.svg" type="image/svg+xml"><link rel="manifest" href="./manifest.json"><link rel="stylesheet" href="./dice-style.css"><link rel="stylesheet" href="./mentiroso.css"><title>Póker Mentiroso · Casino Edition</title></head>
+<body><main class="app">
+<header><h1>🎭 PÓKER MENTIROSO</h1><p>CASINO EDITION · ¿VERDAD O FAROL?</p></header>
+<nav class="mode-nav" aria-label="Modo de juego"><a class="mode-tab" href="./index.html">♠ PÓKER DE DADOS</a><a class="mode-tab" href="./5000.html">🎲 EL 5000</a><a class="mode-tab active" href="./mentiroso.html" aria-current="page">🎭 MENTIROSO</a></nav>
+<section id="setup" class="panel">
+<label for="playerCount">Número de jugadores</label><select id="playerCount"><option value="2">2 jugadores</option><option value="3">3 jugadores</option><option value="4" selected>4 jugadores</option><option value="5">5 jugadores</option><option value="6">6 jugadores</option></select>
+<label for="limit" class="spaced">Duración</label><select id="limit"><option value="3">Rápida · 3 penalizaciones</option><option value="5">Normal · 5 penalizaciones</option><option value="9" selected>Clásica · MENTIROSO (9)</option></select>
+<div id="nameFields"></div><button id="startButton" class="gold wide" onclick="startGame()">COMENZAR PARTIDA</button><button id="cancelSetup" class="dark wide hidden" onclick="cancelSetup()">CANCELAR</button>
+</section>
+<section id="game" class="hidden">
+<div id="playerTabs" class="mentiroso-players"></div><div class="win-banner hidden" id="winBanner" role="status"></div>
+<div class="panel">
+<div class="score"><div class="round-small" id="roundNumber"></div><strong id="currentName" class="mentiroso-name"></strong><p id="phaseText"></p></div>
+<div id="claimPanel" class="claim-panel hidden"><span id="claimBy"></span><strong id="claimText"></strong><div id="claimDice" class="claim-dice"></div></div>
+<div class="dice-area" id="diceGame"><div class="dice-title">♠ MESA DE DADOS ♠</div>
+<div id="cup" class="cup"><div class="cup-body"><span>♠</span><small>CUBILETE</small></div><div id="cupText"></div></div>
+<div id="diceRow" class="dice-row"></div>
+<div id="visibilityRow" class="visibility-row hidden"></div>
+<p id="diceHelp" class="dice-help"></p>
+<div id="decision" class="hidden decision"><button class="gold" id="believe" onclick="acceptClaim()">ME LO CREO</button><button class="danger" id="challenge" onclick="challengeClaim()">¡MENTIROSO!</button></div>
+<button id="peekButton" class="gold wide hidden" onclick="peek()">🔐 VER MIS DADOS</button>
+<button id="rollButton" class="dice-roll-button hidden" onclick="humanRoll()">🎲 LANZAR</button>
+<div id="realHand" class="real-hand hidden"></div>
+<div id="declaration" class="hidden"><label for="claimType">Elige qué jugada anunciar</label><select id="claimType"></select><label class="spaced" for="claimChoice">Combinación exacta</label><select id="claimChoice"></select><div id="choiceDice" class="claim-dice"></div><div id="claimHint" class="dice-help"></div><button id="passButton" class="gold wide" onclick="humanPass()">PASAR CUBILETE ➜</button></div>
+<div id="roundResult" class="last-roll hidden" role="status"></div><button id="nextRound" class="gold wide hidden" onclick="advanceRound()">SIGUIENTE RONDA</button>
+<button type="button" class="sound-toggle" id="soundToggle" aria-label="Sonido de dados" aria-pressed="true" onclick="toggleDiceSound()">🔊 SONIDO ACTIVADO</button>
+</div></div>
+<div class="panel"><h3>HISTORIAL PÚBLICO</h3><div id="history" class="history"></div></div>
+<div class="actions"><button id="playersButton" class="dark" onclick="newGame()">JUGADORES / AJUSTES</button><button id="resetButton" class="danger" onclick="resetGame()">NUEVA PARTIDA</button></div>
+</section>
+<div class="panel rules-5000"><details><summary>REGLAS DEL MENTIROSO</summary><p>Un cubilete compartido y cinco dados. Deja al menos dos dados a la vista. Anuncia una combinación: puede ser verdad, una mano inferior a la que tienes o un farol.</p><p>El siguiente jugador debe creer o desafiar antes de mirar. Si cree, conoce los dados reales y puede conservarlos o volver a lanzar cada dado una sola vez; debe anunciar una mano superior a la anunciada anteriormente. Si desafía, se destapa todo: pierde quien exageró, o quien desafió una declaración cierta. Aceptar el repóker de ases cuesta una penalización.</p><p>De menor a mayor: sin pareja, pareja, doble pareja, trío, full, póker y repóker. Figuras: negro, rojo, J, Q, K, A. Las cartas sueltas desempatan. El as no es comodín; no hay escalera.</p><p>El primer jugador lanza los cinco. Tras una penalización empieza el siguiente jugador no eliminado. Con el límite elegido se elimina a cada jugador; gana el último superviviente. Solo juega sin dinero.</p></details></div><footer>MENTIROSO · CASINO EDITION</footer></main>
+<script src="./dice-engine.js"></script><script src="./mentiroso.js"></script><script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.error));}</script></body></html>

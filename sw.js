@@ -1,10 +1,13 @@
 
-const CACHE = "poker-dados-v13";
+const CACHE = "poker-dados-v14";
 
 const FILES = [
   "./",
   "./index.html",
   "./5000.html",
+  "./mentiroso.html",
+  "./mentiroso.js",
+  "./mentiroso.css",
   "./dice-engine.js",
   "./dice-style.css",
   "./5000.js",
@@ -42,12 +45,12 @@ self.addEventListener("activate", event => {
   );
 });
 
-// Ambas páginas tienen copia offline. No esperar indefinidamente una conexión
+// Los tres modos tienen copia offline. No esperar indefinidamente una conexión
 // caída: tras unos segundos se devuelve la versión local del modo solicitado.
 async function navigationResponse(request){
   const cache=await caches.open(CACHE);
   const fallback=await cache.match(request,{ignoreSearch:true}) ||
-    await cache.match(new URL(request.url).pathname.endsWith("/5000.html")?"./5000.html":"./index.html");
+    await cache.match(new URL(request.url).pathname.endsWith("/mentiroso.html")?"./mentiroso.html":new URL(request.url).pathname.endsWith("/5000.html")?"./5000.html":"./index.html");
   if(fallback&&self.navigator.onLine===false)return fallback;
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),3500);

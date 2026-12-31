@@ -82,8 +82,8 @@ footer{text-align:center;color:#b8c5b9;font-size:12px;padding:15px}
 @media(max-width:370px){.dice-row{gap:4px}.die-status{font-size:7px}}
 
 /* Selector común de juegos y marcadores. */
-.mode-nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 15px}
-.mode-tab{display:block;text-align:center;padding:11px 6px;border-radius:10px;border:1px solid #c5a45e;background:#174934;color:#f5dc9a;font:bold 14px Arial,sans-serif;text-decoration:none}
+.mode-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 15px}
+.mode-tab{display:block;text-align:center;padding:11px 4px;border-radius:10px;border:1px solid #c5a45e;background:#174934;color:#f5dc9a;font:bold clamp(11px,3vw,14px) Arial,sans-serif;text-decoration:none}
 .mode-tab.active{background:#d8b665;color:#173b2c}
 .mode-tab:focus-visible{outline:2px solid #fff;outline-offset:2px}
 .score-5000{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:13px 0}
