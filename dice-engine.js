@@ -37,12 +37,15 @@ function renderSharedDie(value,index,options={}){
 // https://freesound.org/people/Oldome/sounds/854515/
 // https://freesound.org/people/Oldome/sounds/854516/
 // FOSSarts (soft button click 2): https://freesound.org/people/FOSSarts/sounds/750587/
+// CC0: jessepash (ovación) https://freesound.org/people/jessepash/sounds/139972/
+// Nox_Sound (awww) https://freesound.org/people/Nox_Sound/sounds/752706/
+// ShangusBurger / Shane Vincent (suspiro) https://freesound.org/people/ShangusBurger/sounds/764106/
 // Los audios locales se incluyen en la caché offline del service worker.
 const soundPreferenceKey="pokerDadosCasinoSound";
 let diceSoundEnabled=true;
 try{diceSoundEnabled=localStorage.getItem(soundPreferenceKey)!=="off";}catch(e){}
 const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-const soundFiles=["roll-one","roll-few","roll-many","roll-many-alt","button","hold","release"];
+const soundFiles=["roll-one","roll-few","roll-many","roll-many-alt","button","hold","release","win","lose"];
 const audioBytes=new Map(),audioBuffers=new Map();
 let diceAudioContext=null,masterGain=null;
 let rollSource=null,uiSource=null;
@@ -89,11 +92,12 @@ function stopDiceSound(){
 function toggleDiceSound(){
  diceSoundEnabled=!diceSoundEnabled;
  try{localStorage.setItem(soundPreferenceKey,diceSoundEnabled?"on":"off");}catch(e){}
- if(!diceSoundEnabled)stopDiceSound();
+ if(!diceSoundEnabled){stopDiceSound();finaleSoundActive=false;}
  else playSound("button");
  renderSoundToggle();
 }
 function playSound(name,isRoll=false){
+ if(name!=="win"&&name!=="lose"&&!isRoll)finaleSoundActive=false;
  if(!diceSoundEnabled||!AudioContextClass)return Promise.resolve();
  const epoch=soundEpoch,serial=isRoll?++rollSerial:++uiSerial;
  if(isRoll){
@@ -160,6 +164,88 @@ document.addEventListener("click",event=>{
  if(!button||button.disabled||button.id==="rollButton"||button.id==="soundToggle"||button.classList.contains("die-button"))return;
  playSound("button");
 },true);
+// Final de partida común a los dos modos. Nunca se reproduce al restaurar una partida.
+let fireworksCanvas=null,fireworksFrame=0;
+function stopFinale(){
+ if(fireworksFrame)cancelAnimationFrame(fireworksFrame);
+ fireworksFrame=0;
+ if(fireworksCanvas)fireworksCanvas.remove();
+ fireworksCanvas=null;
+ // Un sonido final usa el canal UI; cancelar sólo si es el que está sonando.
+ if(finaleSoundActive){uiSerial++;stopSource(uiSource);uiSource=null;finaleSoundActive=false;}
+}
+let finaleSoundActive=false;
+function renderMatchResult(winners,points){
+ const banner=document.getElementById("winBanner");
+ if(!banner)return;
+ if(!winners.length){banner.classList.add("hidden");banner.textContent="";return;}
+ const humanVictory=winners.some(p=>!["easy","normal","hard"].includes(p.control));
+ banner.classList.toggle("defeat-banner",!humanVictory);
+ banner.classList.remove("hidden");
+ const names=winners.map(p=>p.name).join(" y ");
+ const result=points.toLocaleString("es-ES")+" puntos";
+ banner.textContent=winners.length>1
+  ?(humanVictory?"🏆 ¡Empate! ":"🤖 Empate de la máquina: ")+names+" · "+result
+  :(humanVictory?"🏆 ¡"+names+" gana! ":"🤖 Gana "+names+". ¡Otra vez será! ")+result;
+}
+function celebrateMatch(winners,points){
+ if(!winners.length)return;
+ stopFinale();
+ renderMatchResult(winners,points);
+ const humanVictory=winners.some(p=>!["easy","normal","hard"].includes(p.control));
+ const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+ document.getElementById("winBanner")?.scrollIntoView({block:"center",behavior:reduced?"auto":"smooth"});
+ if(diceSoundEnabled){
+  finaleSoundActive=true;
+  const sound=playSound(humanVictory?"win":"lose");
+  const token=uiSerial;
+  sound.finally(()=>{if(uiSerial===token)finaleSoundActive=false;});
+ }
+ if(humanVictory&&!reduced)startFireworks();
+}
+function startFireworks(){
+ // Pirotecnia de partículas, sin destellos a pantalla completa ni bloqueo táctil.
+ const canvas=document.createElement("canvas");
+ canvas.className="fireworks-canvas";canvas.setAttribute("aria-hidden","true");
+ document.body.appendChild(canvas);fireworksCanvas=canvas;
+ const ctx=canvas.getContext("2d");
+ if(!ctx){canvas.remove();fireworksCanvas=null;return;}
+ const w=window.innerWidth,h=window.innerHeight,dpr=Math.min(2,window.devicePixelRatio||1);
+ canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.scale(dpr,dpr);
+ const colors=["#ffdb68","#ffebae","#ff6f80","#80edff","#89e9a1","#d7a1ff"];
+ const points=[];let seed=1234567;
+ const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ const bursts=Array.from({length:10},(_,i)=>({t:200+i*510,x:w*(.16+rand()*.68),y:h*(.14+rand()*.42),color:colors[i%colors.length],fired:false}));
+ const start=performance.now();let last=start;
+ function frame(now){
+  if(fireworksCanvas!==canvas)return;
+  const elapsed=now-start,dt=Math.min(.034,(now-last)/1000);last=now;
+  ctx.clearRect(0,0,w,h);
+  for(const fire of bursts){
+   if(elapsed<fire.t||fire.fired)continue;
+   fire.fired=true;
+   const speed=Math.min(w,h)*.42;
+   for(let j=0;j<56;j++){
+    const a=2*Math.PI*j/56+rand()*.09,v=speed*(.35+rand()*.70);
+    points.push({x:fire.x,y:fire.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1.15+rand()*.65,max:1.8,color:fire.color,size:1.25+rand()*1.5});
+   }
+  }
+  for(let i=points.length-1;i>=0;i--){
+   const p=points[i];p.life-=dt;
+   if(p.life<=0){points.splice(i,1);continue;}
+   p.vy+=82*dt;p.vx*=Math.pow(.68,dt);p.vy*=Math.pow(.68,dt);
+   const ox=p.x,oy=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;
+   ctx.globalAlpha=Math.min(1,p.life/.8);ctx.strokeStyle=p.color;ctx.lineWidth=p.size;ctx.lineCap="round";
+   ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(ox-p.vx*.028,oy-p.vy*.028);ctx.stroke();
+   ctx.fillStyle="#fff";ctx.globalAlpha*=.85;ctx.beginPath();ctx.arc(p.x,p.y,p.size*.48,0,Math.PI*2);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  if(elapsed<6800)fireworksFrame=requestAnimationFrame(frame);
+  else{canvas.remove();fireworksCanvas=null;fireworksFrame=0;}
+ }
+ fireworksFrame=requestAnimationFrame(frame);
+}
+
 renderSoundToggle();
 if(AudioContextClass){for(const name of soundFiles)fetchSound(name).catch(()=>{});}
 

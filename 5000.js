@@ -96,7 +96,7 @@ function startGame(){
 function editPlayers(){
  if(rollInProgress)return;
  if(!confirm("¿Quieres modificar los jugadores de El 5000?"))return;
- stopBot();editing=true;nameDraft=players.map(p=>p.name);controlDraft=players.map(controlOf);
+ stopFinale();stopBot();editing=true;nameDraft=players.map(p=>p.name);controlDraft=players.map(controlOf);
  $("playerCount").value=players.length;makeNameFields();
  $("game").classList.add("hidden");$("setup").classList.remove("hidden");
  $("startButton").textContent="GUARDAR JUGADORES";$("startButton").onclick=updatePlayers;
@@ -117,7 +117,7 @@ function updatePlayers(){
 function newGame(){
  if(rollInProgress)return;
  if(!confirm("¿Empezar una nueva partida de El 5000? Se borrarán sus puntuaciones."))return;
- stopBot();players.forEach(p=>p.score=0);active=0;winner=null;turn=freshTurn();save();render();
+ stopFinale();stopBot();players.forEach(p=>p.score=0);active=0;winner=null;turn=freshTurn();save();render();
 }
 function canBank(){return !turn.busted&&turn.points>=minBank&&winner===null;}
 function freeCount(){const free=turn.held.filter(v=>!v).length;return free||5;}
@@ -144,8 +144,7 @@ function render(){
  $("rollButton").textContent=rollInProgress?"🎲 LANZANDO…":winner!==null?"PARTIDA TERMINADA":bot?"🤖 TURNO DE LA MÁQUINA":turn.busted?"SIGUIENTE JUGADOR":hot?"🎲 DOBLARSE · LANZAR CINCO":turn.rolls===0?"🎲 LANZAR LOS CINCO DADOS":`🎲 LANZAR ${freeCount()} DADO${freeCount()===1?"":"S"}`;
  $("plantButton").disabled=blocked||!canBank();
  $("plantButton").textContent=canBank()?("PLANTARSE · +"+format(turn.points)+" PUNTOS"):"PLANTARSE (MÍN. 300 PUNTOS)";
- $("winBanner").textContent=winner!==null?`🏆 ¡${players[winner].name} gana con ${format(players[winner].score)} puntos!`:"";
- $("winBanner").classList.toggle("hidden",winner===null);
+ renderMatchResult(winner===null?[]:[players[winner]],winner===null?0:players[winner].score);
  $("ranking").innerHTML=players.map((x,i)=>({...x,index:i})).sort((a,b)=>b.score-a.score).map((x,i)=>`<div class="ranking-row ${x.index===active?"ranking-active":""}"><span>${i+1}. ${escapeHTML(x.name)}${isBot(x)?`<small class="bot-ranking">🤖 ${controlLabels[controlOf(x)]}</small>`:""}</span><b>${format(x.score)} puntos</b></div>`).join("");
  document.querySelectorAll(".actions button").forEach(b=>b.disabled=rollInProgress);
  ensureBotTurn();
@@ -183,7 +182,7 @@ function advance(){active=(active+1)%players.length;turn=freshTurn();botMessage=
 function bankTurn(fromBot=false){
  if(rollInProgress||isBot()!==fromBot||!canBank())return;
  players[active].score+=turn.points;
- if(players[active].score>=goal){winner=active;turn=freshTurn();botMessage="";save();render();return;}
+ if(players[active].score>=goal){winner=active;turn=freshTurn();botMessage="";save();render();celebrateMatch([players[winner]],players[winner].score);return;}
  advance();
 }
 // Bots: el azar es común a ambos juegos; el nivel sólo afecta a cuándo arriesgar.

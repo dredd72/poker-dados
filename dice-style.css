@@ -105,3 +105,9 @@ footer{text-align:center;color:#b8c5b9;font-size:12px;padding:15px}
 .rules-5000 th:first-child,.rules-5000 td:first-child{text-align:left}
 .rules-5000 td:first-child .mini-die{width:24px;height:24px;margin:0 4px 0 0;vertical-align:middle;display:inline-grid}
 .ranking-active{color:#f4d58b;font-weight:bold}
+
+/* Final de partida: resultado persistente y pirotecnia que no intercepta pulsaciones. */
+.win-banner{overflow-wrap:anywhere;line-height:1.45;font-size:19px;box-shadow:0 0 16px #dbb65a33;background:linear-gradient(135deg,#244c35,#123829)}
+.win-banner.defeat-banner{border-color:#9c8580;color:#f5d6ce;background:#3e302e;box-shadow:none}
+.fireworks-canvas{position:fixed;inset:0;width:100vw;height:100dvh;z-index:1000;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.fireworks-canvas{display:none}}

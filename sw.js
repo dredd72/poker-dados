@@ -1,5 +1,5 @@
 
-const CACHE = "poker-dados-v12";
+const CACHE = "poker-dados-v13";
 
 const FILES = [
   "./",
@@ -16,7 +16,9 @@ const FILES = [
   "./audio/roll-many-alt.mp3",
   "./audio/button.mp3",
   "./audio/hold.mp3",
-  "./audio/release.mp3"
+  "./audio/release.mp3",
+  "./audio/win.mp3",
+  "./audio/lose.mp3"
 ];
 
 self.addEventListener("install", event => {

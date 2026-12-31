@@ -34,6 +34,7 @@
 
 <section id="game" class="hidden">
 <div class="players" id="playerTabs"></div>
+<div class="win-banner hidden" id="winBanner" role="status"></div>
 <div class="panel">
 <div class="score"><div id="currentName">JUGADOR 1</div><strong id="currentScore">0</strong><div>PUNTOS TOTALES</div></div>
 
@@ -341,11 +342,16 @@ function startGame(){
  active=0;resetTurn();closePlayerSetup();
  save();render();
 }
+function pokerWinners(){
+ if(!players.length||players.some(hasPending))return [];
+ const best=Math.max(...players.map(total));return players.filter(p=>total(p)===best);
+}
 function total(player){return player.scores.reduce((sum,n,i)=>sum+(n===null?0:n*categories[i].points),0);}
 function render(){
  if(!players.length)return;
  active=Math.max(0,Math.min(active,players.length-1));
  renderTabs();renderCategories();renderRanking();renderDice();
+ const winners=pokerWinners();renderMatchResult(winners,winners.length?total(winners[0]):0);
  const p=players[active];
  document.getElementById("currentName").textContent=p.name+(isBot(p)?" · 🤖 "+controlLabels[controlOf(p)]:"");
  document.getElementById("currentScore").textContent=total(p);
@@ -374,7 +380,7 @@ function renderDice(){
  const btn=document.getElementById("rollButton");
  const eligible=isBot()?[]:doubleCandidates();
  btn.disabled=rollInProgress||isBot()||rolls>=3||complete||eligible.length>1;
- btn.textContent=rollInProgress?"🎲 LANZANDO…":isBot()?"🤖 TURNO DE LA MÁQUINA":rolls===0||doubleAwaiting?"🎲 LANZAR LOS CINCO DADOS":rolls>=3?"TIRADAS COMPLETADAS":eligible.length===1?"🎲 DOBLARSE (+5 "+categories[eligible[0]].name+")":eligible.length>1?"ELIGE FIGURA PARA DOBLARTE":"🎲 VOLVER A LANZAR";
+ btn.textContent=pokerWinners().length?"PARTIDA TERMINADA":rollInProgress?"🎲 LANZANDO…":isBot()?"🤖 TURNO DE LA MÁQUINA":rolls===0||doubleAwaiting?"🎲 LANZAR LOS CINCO DADOS":rolls>=3?"TIRADAS COMPLETADAS":eligible.length===1?"🎲 DOBLARSE (+5 "+categories[eligible[0]].name+")":eligible.length>1?"ELIGE FIGURA PARA DOBLARTE":"🎲 VOLVER A LANZAR";
  const info=document.getElementById("doubleInfo");
  if(doubleBase>0){
   const current=doubleAwaiting?0:currentMatches(doubleCategory);
@@ -470,7 +476,7 @@ function recordValue(i,value,fromBot=false){
  }
  resetTurn();save();render();
  if(everyoneDone){
-  setTimeout(()=>alert("¡Partida terminada! Todos los jugadores han completado sus seis categorías."),100);
+  const winners=pokerWinners();celebrateMatch(winners,total(winners[0]));
  }
 }
 function record(i){
@@ -484,7 +490,7 @@ function recordRoll(i){
 function correct(i){
  if(rollInProgress||isBot()||doubleBase>0)return;
  if(!confirm("¿Quieres corregir esta categoría?"))return;
- players[active].scores[i]=null;resetTurn();save();render();
+ stopFinale();players[active].scores[i]=null;resetTurn();save();render();
 }
 function renderRanking(){
  const sorted=players.map((p,i)=>({name:p.name,score:total(p),index:i,control:controlOf(p)})).sort((a,b)=>b.score-a.score);
@@ -493,7 +499,7 @@ function renderRanking(){
 function editPlayers(){
  if(rollInProgress)return;
  if(!confirm("¿Quieres modificar el número, los nombres o el control de los jugadores?"))return;
- stopBot();editingNames=true;nameDraft=players.map(p=>p.name);controlDraft=players.map(controlOf);
+ stopFinale();stopBot();editingNames=true;nameDraft=players.map(p=>p.name);controlDraft=players.map(controlOf);
  document.getElementById("playerCount").value=players.length;makeNameFields();
  document.getElementById("game").classList.add("hidden");
  document.getElementById("setup").classList.remove("hidden");
@@ -530,7 +536,7 @@ function updateNames(){
 function newGame(){
  if(rollInProgress)return;
  if(!confirm("¿Empezar una nueva partida? Se borrarán todas las puntuaciones."))return;
- stopBot();players.forEach(p=>p.scores=[null,null,null,null,null,null]);active=0;resetTurn();save();render();
+ stopFinale();stopBot();players.forEach(p=>p.scores=[null,null,null,null,null,null]);active=0;resetTurn();save();render();
 }
 makeNameFields();
 load();
