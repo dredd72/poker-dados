@@ -1,10 +1,13 @@
 
-const CACHE = "poker-dados-v14";
+const CACHE = "poker-dados-v15";
 
 const FILES = [
   "./",
   "./index.html",
   "./5000.html",
+  "./kiriki.html",
+  "./kiriki.js",
+  "./kiriki.css",
   "./mentiroso.html",
   "./mentiroso.js",
   "./mentiroso.css",
@@ -45,12 +48,12 @@ self.addEventListener("activate", event => {
   );
 });
 
-// Los tres modos tienen copia offline. No esperar indefinidamente una conexión
+// Los cuatro modos tienen copia offline. No esperar indefinidamente una conexión
 // caída: tras unos segundos se devuelve la versión local del modo solicitado.
 async function navigationResponse(request){
   const cache=await caches.open(CACHE);
   const fallback=await cache.match(request,{ignoreSearch:true}) ||
-    await cache.match(new URL(request.url).pathname.endsWith("/mentiroso.html")?"./mentiroso.html":new URL(request.url).pathname.endsWith("/5000.html")?"./5000.html":"./index.html");
+    await cache.match(new URL(request.url).pathname.endsWith("/kiriki.html")?"./kiriki.html":new URL(request.url).pathname.endsWith("/mentiroso.html")?"./mentiroso.html":new URL(request.url).pathname.endsWith("/5000.html")?"./5000.html":"./index.html");
   if(fallback&&self.navigator.onLine===false)return fallback;
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),3500);
